@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { closeBrace, errorLines, findAll, indent, lineRange, newline, toggleComment } from "../editor/core/textedit.ts";
 import type { TextEdit } from "../editor/core/textedit.ts";
 
-const { createMediaStore, writeSafe, createRecent, listSamples, resumePath, oldDataDir, moveOldTemp } = createRequire(import.meta.url)("../projects.cjs");
+const { createMediaStore, writeSafe, createRecent, listSamples, listFiles, resumePath, oldDataDir, moveOldTemp } = createRequire(import.meta.url)("../projects.cjs");
 let failed = 0, total = 0;
 const ok = (name: string, cond: boolean, detail = "") => { total++; if (!cond) { failed++; console.log(`NG  ${name} ${detail}`); } };
 // 「|」をカーソル (2 つなら選択範囲) として書く
@@ -74,6 +74,8 @@ try {
   }
   mkdirSync(join(dir, "s")); writeFileSync(join(dir, "s", "x.clatch.json"), "{}"); writeFileSync(join(dir, "s", "y.blocklab.json"), "{}"); writeFileSync(join(dir, "s", "メモ.txt"), "");
   ok("サンプル: プロジェクトだけを並べる", (await listSamples(join(dir, "s"))).map((x: any) => x.name).join() === "x,y" && (await listSamples(join(dir, "nai"))).length === 0);
+  for (const f of ["f/model.obj", "f/a/b/深い.txt", "f/a/b/c/深すぎる.txt", "f/node_modules/x.js", "f/.git/x", "f/g.clatch.json", "f/g.exe"]) { mkdirSync(join(dir, f, ".."), { recursive: true }); writeFileSync(join(dir, f), ""); }
+  ok("作品のフォルダのファイル", (await listFiles(join(dir, "f"))).join() === "a/b/深い.txt,model.obj" && (await listFiles(join(dir, "nai"))).length === 0, (await listFiles(join(dir, "f"))).join());
   ok("前の名前: 設定の場所は、あるときだけ使う", oldDataDir(dir) === null && (mkdirSync(join(dir, "blocklab")), oldDataDir(dir)) === join(dir, "blocklab"));
   mkdirSync(join(dir, "blocklab-pch")); writeFileSync(join(dir, "blocklab-pch", "a"), "1");
   mkdirSync(join(dir, "blocklab-build")); mkdirSync(join(dir, "clatch-build"));

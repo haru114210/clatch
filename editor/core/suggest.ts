@@ -9,7 +9,7 @@ import { T } from "../../src/types.ts";
 
 export interface SuggestItem {
   value: string;
-  kind: "var" | "type" | "func" | "method" | "enum" | "header" | "key" | "costume" | "sound" | "color" | "kw";
+  kind: "var" | "type" | "func" | "method" | "enum" | "header" | "key" | "costume" | "sound" | "file" | "color" | "kw";
   hint?: string;
   caret?: number; // 入れたあとのカーソルの位置 (後ろから何文字目か)。関数の ( ) の中へ入れるため
 }
@@ -302,6 +302,8 @@ function memberItems(varName: string, syms: WorkspaceSymbols): SuggestItem[] {
   return out.length ? out : Object.values(syms.classes).flatMap((c) => c.members); // 型が分からないときは、全部のクラスの中身
 }
 
+// ファイルの名前を書く欄
+export const FILE_ARGS: Record<string, string> = { model3d: "file", model3d_rad: "file", read_text_file: "path", write_text_file: "path", append_text_file: "path", file_exists: "path" };
 export function getSuggestions(
   blk: Blk,
   part: Part | undefined,
@@ -312,6 +314,8 @@ export function getSuggestions(
   costumeNames: string[],
   hitGroups: Record<string, string[]> = {},
   soundNames: string[] = [],
+  files: string[] = [], // 作品のフォルダにあるファイル
+  all = false, // 今の文字でしぼらずに、全部出す (欄を開いたとき)
 ): { items: SuggestItem[]; replaceStart: number; replaceEnd: number } {
   if (!part) return { items: [], replaceStart: 0, replaceEnd: text.length };
 
@@ -367,6 +371,8 @@ export function getSuggestions(
       pool = costumeNames.map((n): SuggestItem => ({ value: JSON.stringify(n), kind: "costume", hint: "コスチューム" }));
     } else if (blk.def.startsWith("sound_") && arg === "name") {
       pool = soundNames.map((n): SuggestItem => ({ value: JSON.stringify(n), kind: "sound", hint: "音" }));
+    } else if (FILE_ARGS[blk.def] === arg) {
+      pool = files.filter((f) => !blk.def.startsWith("model3d") || /\.obj$/i.test(f)).map((f): SuggestItem => ({ value: JSON.stringify(f), kind: "file", hint: "ファイル" }));
     } else if (blk.def.startsWith("costume_hit") && (arg === "ga" || arg === "gb")) {
       const name = litOf(blk, arg === "ga" ? "a" : "b").replace(/^"|"$/g, "");
       pool = [...(hitGroups[name] ?? []).map((g): SuggestItem => ({ value: JSON.stringify(g), kind: "costume", hint: "グループ" })), { value: '""', kind: "costume", hint: "全部" }];
@@ -396,7 +402,7 @@ export function getSuggestions(
   if (pool.length === 0) return { items: [], replaceStart: 0, replaceEnd: text.length };
 
   const range = isExpr ? tokenRangeAt(text, cursor) : { start: 0, end: text.length, query: text.trim() };
-  const q = range.query.toLowerCase();
+  const q = all ? "" : range.query.toLowerCase();
   // 数を打っているときと、"..." の中では、候補を出さない
   if (isExpr && (/^[0-9]/.test(q) || (text.slice(0, range.start).replace(/\\./g, "").match(/"/g) ?? []).length % 2)) return { items: [], replaceStart: range.start, replaceEnd: range.end };
 
@@ -418,7 +424,7 @@ export function getSuggestions(
   }
 
   // 打った文字とぴったり同じものがあれば、もう出さない (score と打ち終えたのに、score2 をすすめない)
-  if (range.query && prefix.some((x) => x.value === range.query)) return { items: [], replaceStart: range.start, replaceEnd: range.end };
-  const merged = [...prefix, ...substr].slice(0, 12);
+  if (!all && range.query && prefix.some((x) => x.value === range.query)) return { items: [], replaceStart: range.start, replaceEnd: range.end };
+  const merged = [...prefix, ...substr].slice(0, all ? 100 : 12);
   return { items: merged, replaceStart: range.start, replaceEnd: range.end };
 }

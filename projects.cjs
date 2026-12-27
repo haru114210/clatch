@@ -21,6 +21,25 @@ function createRecent(file) {
 const listSamples = async (dir) => {
   try { return (await fs.readdir(dir)).filter((f) => /\.(clatch|blocklab)\.json$/.test(f)).sort().map((f) => ({ name: nameOf(f), path: path.join(dir, f) })); } catch (e) { return []; }
 };
+// 作品のフォルダにあるファイル (ファイルのブロックの候補)。3 段目のフォルダまで。大きなフォルダでも待たせないように、2000 個見たらやめる
+async function listFiles(dir) {
+  const out = [];
+  let seen = 0;
+  for (let level = [""], depth = 0; level.length && depth < 3; depth++) {
+    const next = [];
+    for (const at of level) {
+      const list = await fs.readdir(path.join(dir, at), { withFileTypes: true }).catch(() => []);
+      for (const f of list) {
+        if (++seen > 2000) return out.sort();
+        if (f.name.startsWith(".") || f.name === "node_modules") continue;
+        if (f.isDirectory()) next.push(`${at}${f.name}/`);
+        else if (f.isFile() && !/\.(clatch|blocklab)\.json$|\.(exe|dll|tmp)$/i.test(f.name)) out.push(at + f.name);
+      }
+    }
+    level = next;
+  }
+  return out.sort();
+}
 // 前回の続きを、元のファイルに上書き保存してよいか。ファイルが消えていたり、自動保存より後に (ほかの所で) 変わっていたら、null
 async function resumePath(p, autosaveFile) {
   if (typeof p !== "string" || !p) return null;
@@ -72,4 +91,4 @@ function createMediaStore() {
   };
 }
 
-module.exports = { createMediaStore, writeSafe, createRecent, listSamples, resumePath, oldDataDir, moveOldTemp };
+module.exports = { createMediaStore, writeSafe, createRecent, listSamples, listFiles, resumePath, oldDataDir, moveOldTemp };

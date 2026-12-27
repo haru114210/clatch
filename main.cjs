@@ -4,7 +4,7 @@ const { execFile, spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
 const { rmSync } = require("node:fs");
 const path = require("node:path");
-const { createMediaStore, createRecent, listSamples, writeSafe, resumePath, oldDataDir, moveOldTemp } = require("./projects.cjs");
+const { createMediaStore, createRecent, listSamples, listFiles, writeSafe, resumePath, oldDataDir, moveOldTemp } = require("./projects.cjs");
 
 // 前の名前 (BlockLab) のときの設定・自動保存・一時ファイルを引きつぐ
 const oldData = app.commandLine.hasSwitch("user-data-dir") ? null : oldDataDir(app.getPath("appData"));
@@ -74,6 +74,8 @@ ipcMain.handle("project:peek", async (e) => {
 const recent = createRecent(path.join(app.getPath("userData"), "recent.json"));
 const samplesDir = path.join(__dirname, "examples");
 ipcMain.handle("project:list", async () => ({ recent: await recent.list(), samples: await listSamples(samplesDir) }));
+// 今の作品のフォルダ (サンプルなら、サンプルのフォルダ) だけを見る
+ipcMain.handle("project:files", (_e, dir) => (dir === samplesDir || (currentPath && dir === path.dirname(currentPath)) ? listFiles(dir) : []));
 ipcMain.handle("project:open", async (_e, p) => {
   const sample = (await listSamples(samplesDir)).some((f) => f.path === p);
   if (!sample && !(await recent.list()).some((f) => f.path === p)) return { ok: false };

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("api", {
   autosave: (text, media) => ipcRenderer.invoke("autosave:write", text, media),
   loadAutosave: () => ipcRenderer.invoke("autosave:read"),
   listProjects: () => ipcRenderer.invoke("project:list"),
+  projectFiles: (dir) => ipcRenderer.invoke("project:files", dir),
   openProject: (path) => ipcRenderer.invoke("project:open", path),
   peekProject: () => ipcRenderer.invoke("project:peek"),
   loadProject: () => ipcRenderer.invoke("project:load"),

@@ -276,6 +276,14 @@ const sizeOf = (ws: Workspace, stack: Blk[]) => {
   ok("無効: 変換されない", !convertWorkspace(ws, DEFS).text.includes("max("));
 }
 {
+  // ファイルの名前の欄: 作品のフォルダのファイルから選べる
+  const ws = newWorkspace(), files = ["a.txt", "木.obj", "sub/b.OBJ"], syms = collectSymbols([ws]);
+  const got = (def: string, arg: string, text: string, all: boolean) => { const r = getSuggestions(createBlock(ws, DEFS, def), { k: "in", name: arg } as any, arg, text, text.length, syms, [], {}, [], files, all); return `${r.items.map((x) => x.value).join()} ${r.replaceStart}-${r.replaceEnd}`; };
+  ok("ファイルの候補: 開いたときは、今の文字でしぼらない", got("model3d", "file", '"木.obj"', true) === '"木.obj","sub/b.OBJ" 0-7', got("model3d", "file", '"木.obj"', true));
+  ok("ファイルの候補: 打つと、しぼる", got("model3d_rad", "file", "sub", false) === '"sub/b.OBJ" 0-3', got("model3d_rad", "file", "sub", false));
+  ok("ファイルの候補: 読むブロックは、全部のファイル", got("read_text_file", "path", "", true) === '"a.txt","木.obj","sub/b.OBJ" 0-0', got("read_text_file", "path", "", true));
+}
+{
   // メソッドの ( ) の後ろの候補と、template のメソッドへの変換
   const ws = newWorkspace(), m = createBlock(ws, DEFS, "method_mods_def"), part = { k: "name", name: "mods" } as any;
   ws.scripts.push({ id: "s1", x: 0, y: 0, blocks: [m] });

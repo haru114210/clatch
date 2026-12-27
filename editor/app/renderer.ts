@@ -7,7 +7,7 @@ import { convertWorkspace } from "../core/convert.ts";
 import { mergeParts, sameSprite, usesOf } from "../core/merge.ts";
 import { TYPE_DEFS, applyPlan, memberPlan, methodName, nameProblem, renameType, typeName } from "../core/rename.ts";
 import { blockTitle, getSimilarTargets, convertToSimilar } from "../core/similar.ts";
-import { collectSymbols, getSuggestions } from "../core/suggest.ts";
+import { FILE_ARGS, collectSymbols, getSuggestions } from "../core/suggest.ts";
 import type { SuggestItem } from "../core/suggest.ts";
 import type { Converted } from "../core/convert.ts";
 import { GLOBAL_TITLE_H, darkLine, drawErrors, isGlobalVars, layoutScripts } from "../core/layout.ts";
@@ -55,6 +55,7 @@ declare global {
       sendInput?(text: string): Promise<boolean>;
       loadProject(): Promise<{ ok: boolean; text?: string; path?: string }>;
       peekProject?(): Promise<{ ok: boolean; text?: string; path?: string }>; // 開いている作品は変えずに、別の作品を読む
+      projectFiles?(dir: string): Promise<string[]>;
       listProjects?(): Promise<{ recent: ProjectFile[]; samples: ProjectFile[] }>;
       openedProject?(): Promise<void>; // 読んだファイルを、本当に開いた (次の保存先にする)
       openProject?(path: string): Promise<{ ok: boolean; text?: string; path?: string; name?: string }>; // サンプルを開いたときは path がない (上書きしないように)
@@ -1486,9 +1487,11 @@ function openEditor(h: Hit) {
     const selEl = acBox.querySelector?.(".acItem.sel") as HTMLElement | null;
     selEl?.scrollIntoView?.({ block: "nearest" });
   };
+  let typed = false;
+  let files: string[] = [];
   const updateSuggest = () => {
     const curPos = input.selectionStart ?? input.value.length;
-    const res = getSuggestions(b, activePart, arg, input.value, curPos, syms, costumeNames, hitGroups, soundList().map((s) => s.name));
+    const res = getSuggestions(b, activePart, arg, input.value, curPos, syms, costumeNames, hitGroups, soundList().map((s) => s.name), files, (isFile || isAsset) && !typed);
     acItems = res.items;
     acStart = res.replaceStart;
     acEnd = res.replaceEnd;
@@ -1496,9 +1499,11 @@ function openEditor(h: Hit) {
     renderSuggest();
   };
   // 開いたときの候補は、空の欄と、選ぶだけの欄 (型・キーの名前など) だけに出す。打ち始めれば、いつでも出る
-  if (!text || activePart?.k !== "in" || ["key", "button", "color"].includes(arg) || (arg === "name" && /^(stamp|sound_)/.test(b.def))) updateSuggest();
+  const isFile = FILE_ARGS[b.def] === arg, isAsset = arg === "name" && /^(stamp|sound_)/.test(b.def); // 名前を選ぶ欄。打ち始めるまでは、全部出す
+  if (isFile) {
+    if (projectDir) window.api?.projectFiles?.(projectDir).then((l) => { files = l; if (!done) updateSuggest(); }).catch(() => {}); // 作品のフォルダのファイルから選べるように
+  } else if (!text || activePart?.k !== "in" || ["key", "button", "color"].includes(arg) || isAsset) updateSuggest();
 
-  let typed = false;
   let done = false;
   closeEditor = () => finish(true);
   const finish = (save: boolean) => {
