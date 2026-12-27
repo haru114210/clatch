@@ -36,7 +36,7 @@ To start it from a terminal instead:
 - **Graphics:** 2D shapes, text and images, plus 3D boxes, balls, cylinders, triangles and `.obj` models with depth and shadows (OpenGL 3.3).
 - **Costumes and sounds:** draw images with pixel, shape and CSS layers, and trim or change sounds inside the editor.
 - **Parallel work:** `CPU for` splits a loop across CPU cores. `GPU for` runs it as an OpenGL 4.3 compute shader. It is off by default: turn it on in the editor settings, or for one project in its screen settings.
-- **Share a game:** on Windows, export a folder, a zip or a single exe. Players don't need CLatch, g++ or SDL3. There is no export on Linux yet.
+- **Share a game:** export a folder or a zip, or a single exe on Windows. Players don't need CLatch, g++ or SDL3. A game runs on the system it was exported on (on Linux, the same version or newer).
 
 Press F1 in the editor for the list of shortcuts. Samples are under "load ▾".
 

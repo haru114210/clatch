@@ -1,7 +1,7 @@
 // ゲームの書き出し (exporter.cjs) のテスト。後半は本物の g++ と SDL3 で書き出し、g++ のない PATH で動かす。
-// 実行: node tests/exporter.ts (Windows で、g++ と SDL3 が必要)
+// 実行: node tests/exporter.ts (g++ と SDL3 が必要。Linux でも動く)
 import { execFile, execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import "./tmp.ts";
 import { tmpdir } from "node:os";
@@ -10,11 +10,14 @@ import { fileURLToPath } from "node:url";
 import { encodeWav } from "../editor/core/sound.ts";
 import { toCpp } from "../src/pipeline.ts";
 
+const { createSdlFinder } = createRequire(import.meta.url)("../toolcheck.cjs");
 const { safeName, targetDir, dataFiles, exportGame, exportZip } = createRequire(import.meta.url)("../exporter.cjs");
 let failed = 0, total = 0;
 const ok = (name: string, cond: boolean, detail = "") => { total++; if (!cond) { failed++; console.log(`NG  ${name} ${detail}`); } };
 const root = mkdtempSync(join(tmpdir(), "clatch-export-test-"));
-const deps = { execFile, tmpDir: join(root, "tmp"), runtimeDir: fileURLToPath(new URL("../runtime", import.meta.url)) };
+const deps = { execFile, tmpDir: join(root, "tmp"), runtimeDir: fileURLToPath(new URL("../runtime", import.meta.url)),
+  findSdl: createSdlFinder({ execFile, exists: async (p: string) => existsSync(p), dir: fileURLToPath(new URL("../vendor/sdl3-linux-x64", import.meta.url)) }) };
+const EXE = process.platform === "win32" ? ".exe" : "";
 const cppOf = (ir: string) => { const r = toCpp(ir); if (!r.ok) throw new Error(r.errors.join("\n")); return r.cpp; };
 try {
   ok("名前: 使えない文字と名前をよける", safeName('a/b:c?') === "a_b_c_" && safeName(" .. ") === "game" && safeName("CON") === "_CON" && safeName("流れ星 1.0") === "流れ星 1.0");
@@ -25,7 +28,7 @@ try {
     writeFileSync(join(p, "g", "memo.txt"), "大事");
     const other = await targetDir(p, "g");
     ok("場所: 関係のないフォルダには書かず、番号を付ける", other.dir === join(p, "g (2)") && !other.replace);
-    writeFileSync(join(p, "g", "g.exe"), "");
+    writeFileSync(join(p, "g", `g${EXE}`), "");
     ok("場所: 前の書き出しなら、上書きか聞く", (await targetDir(p, "g")).replace === true);
   }
   {
@@ -90,6 +93,30 @@ try {
     }
     ok("書き出し: 画面を使わないものは exe だけ", b.ok && readdirSync(d2).join() === "text.exe", b.log);
     if (b.ok) { const r = spawnSync(b.exe, [], { cwd: root, env, encoding: "utf8", timeout: 15000 }); ok("実行: 文字が出て、待たずに終わる (コンソールから)", r.status === 0 && r.stdout.trim() === "こんにちは", r.stdout); }
+  }
+  if (process.platform === "linux") {
+    const env = { PATH: "/nai", HOME: root, SDL_VIDEO_DRIVER: "dummy", SDL_AUDIO_DRIVER: "dummy" }; // g++ のない PC のかわり。窓も音も出さない
+    const png = `data:image/png;base64,${readFileSync(new URL("../examples/star.png", import.meta.url)).toString("base64")}`;
+    const game = cppOf('costume _#c1 name "星" "c0.png"\nmain {\n  while true {\n    clear_all()\n    stamp("星", 100, 100)\n    wait_frame\n  }\n}\n');
+    const reads = cppOf('main {\n  print(read_text_file("a.obj"))\n  print(read_text_file("地図.txt"))\n}\n'), assets = [{ path: "c0.png", dataUrl: png }];
+    const d1 = join(root, "日本語 フォルダ", "星ゲーム"), d2 = join(root, "読むゲーム"), zip = join(root, "星ゲーム.zip");
+    const [a, b, z] = await Promise.all([exportGame(deps, { cpp: game, assets }, d1, "星ゲーム"), exportGame(deps, { cpp: reads, projectDir: join(root, "読む") }, d2, "読むゲーム"), exportZip(deps, { cpp: game, assets }, zip, "星ゲーム")]);
+    ok("Linux: 中身は、ゲーム・SDL3・data だけ", a.ok && readdirSync(d1).sort().join() === ["data", "libSDL3.so.0", "星ゲーム"].sort().join(), `${a.log} ${a.ok && readdirSync(d1)}`);
+    if (a.ok) {
+      const libs = execFileSync("ldd", [a.exe], { encoding: "utf8" });
+      ok("Linux: 自分のフォルダの SDL3 を使い、C++ の部品は中に入れる", libs.includes(`=> ${join(d1, "libSDL3.so.0")}`) && !/libstdc\+\+|libgcc_s/.test(libs), libs);
+      const r = spawnSync(a.exe, ["30"], { cwd: "/", env, encoding: "utf8", timeout: 15000 });
+      ok("Linux: 別の場所から起動しても、画像を読んで動く", r.status === 0, `${r.status} ${r.signal} ${r.stderr}`);
+      rmSync(join(d1, "data", "c0.png"));
+      const q = spawnSync(a.exe, ["30"], { cwd: "/", env, encoding: "utf8", timeout: 15000 });
+      ok("Linux: 画像がなければ、日本語で知らせて止まる", q.status !== 0 && q.stderr.includes("コスチュームのファイルを開けません"), `${q.status} ${q.signal} ${q.stderr}`);
+    }
+    const t = b.ok ? spawnSync(b.exe, [], { cwd: "/", env, encoding: "utf8", timeout: 15000 }) : null;
+    ok("Linux: 画面を使わないものと、読むファイル", t?.status === 0 && t.stdout.replace(/\s+/g, " ").trim() === "a.obj 地図.txt" && !existsSync(join(d2, "libSDL3.so.0")), `${b.log} ${t?.status} ${t?.stderr}`);
+    const to = join(root, "zip"), x = spawnSync("python3", ["-c", "import sys,zipfile,os\nz=zipfile.ZipFile(sys.argv[1])\nfor i in z.infolist():\n p=z.extract(i,sys.argv[2]); os.chmod(p,(i.external_attr>>16)&0o777)", zip, to], { encoding: "utf8" });
+    ok("Linux: zip に、実行できる印が残る", z.ok && x.status === 0 && (() => { try { accessSync(join(to, "星ゲーム", "星ゲーム"), constants.X_OK); return true; } catch { return false; } })(), `${z.log} ${x.stderr}`);
+    if (z.ok) { const r = spawnSync(join(to, "星ゲーム", "星ゲーム"), ["30"], { cwd: "/", env, encoding: "utf8", timeout: 15000 }); ok("Linux: 展開したゲームが動く", r.status === 0, `${r.status} ${r.stderr}`); }
+    ok("Linux: ゲームの名前が data でも、画像のフォルダとぶつからない", safeName("data") === "_data");
   }
   ok("後片付け: 作業フォルダを残さない", !existsSync(deps.tmpDir) || !readdirSync(deps.tmpDir).length);
 } finally { rmSync(root, { recursive: true, force: true }); }

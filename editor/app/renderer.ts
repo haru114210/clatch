@@ -2567,9 +2567,11 @@ async function runAssets(cpp: string) {
   return out.length ? out : undefined;
 }
 // ゲームを、ほかの PC でも遊べるフォルダ・zip・1 個だけの exe に書き出す
+const LINUX = /Linux/.test(globalThis.navigator?.platform ?? "");
+if (LINUX) $("btnExportExe").classList.add("hidden"); // SDL3 を中に入れられるのは、Windows だけ
 const EXPORT_NOTE: Record<ExportAs, [string, string]> = { // [渡し方, 読むファイルの入れ方]
   folder: ["人に渡すときは、フォルダごと渡してください。", "書き出したフォルダに自分で入れてください。"],
-  zip: ["もらった人は、zip を全部展開してから、中の exe を開いてください。", "zip には入っていません。「フォルダ」で書き出して、自分で入れてから zip にしてください。"],
+  zip: [LINUX ? "もらった人は、zip を全部展開してから、中のゲームを開いてください。" : "もらった人は、zip を全部展開してから、中の exe を開いてください。", "zip には入っていません。「フォルダ」で書き出して、自分で入れてから zip にしてください。"],
   exe: ["この exe だけを渡せば遊べます。", "exe には入っていません。exe と同じフォルダに置いてください。"],
 };
 let exporting = false;
@@ -2585,7 +2587,7 @@ async function doExport(as: ExportAs) {
     const r = await window.api.exportGame({ cpp, fast: codesEdited() ? undefined : fastCpp, name: stageSet.title || projectName, as, gpuGl: useGpu(), projectDir, assets: await runAssets(cpp) });
     if (r.cancelled) { log("書き出しをやめました"); return; }
     if (!r.ok) { log(`書き出せませんでした:\n${r.log}`); if (r.missing) void openToolsDialog(); return; }
-    log(`--- 書き出しました: ${r.dir} ---\n${EXPORT_NOTE[as][0]}`);
+    log(`--- 書き出しました: ${r.dir} ---\n${EXPORT_NOTE[as][0]}${LINUX ? "\nこの PC と同じか、それより新しい Linux で動きます。" : ""}`);
     if (/\brt_(read_text_file|file_exists)\(|\bifstream\b/.test(cpp)) log(r.files?.length ? `読むファイルも入れました: ${r.files.join("、")}\nほかにも読むファイルがあれば、${EXPORT_NOTE[as][1].replace("zip には入っていません。", "")}` : `このプログラムはファイルを読みます。読むファイルは、${EXPORT_NOTE[as][1]}`);
   } finally { exporting = false; }
 }

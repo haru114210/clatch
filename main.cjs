@@ -149,9 +149,9 @@ ipcMain.handle("run:build", (e, req) =>
 // ゲームを、ほかの PC でも遊べるフォルダ・zip・1 個だけの exe に書き出す
 const { safeName, targetDir, exportGame, exportZip } = require("./exporter.cjs");
 ipcMain.handle("export:game", async (e, req) => {
-  if (process.platform !== "win32") return { ok: false, log: "書き出しは、今は Windows でだけ使えます" };
+  if (process.platform !== "win32" && (process.platform !== "linux" || req.as === "exe")) return { ok: false, log: process.platform === "linux" ? "「exe 1個」は Windows でだけ使えます。フォルダか zip にしてください" : "書き出しは、Windows と Linux でだけ使えます" };
   const name = safeName(req.name);
-  const deps = { execFile, tmpDir: path.join(app.getPath("temp"), "clatch-export"), runtimeDir: path.join(__dirname, "runtime") };
+  const deps = { execFile, tmpDir: path.join(app.getPath("temp"), "clatch-export"), runtimeDir: path.join(__dirname, "runtime"), findSdl };
   if (req.as === "exe") {
     const x = await ask(e, "showSaveDialog", { title: "exe 1個で書き出す", buttonLabel: "書き出す", defaultPath: `${name}.exe`, filters: [{ name: "exe", extensions: ["exe"] }] });
     if (x.canceled || !x.filePath) return { ok: false, cancelled: true, log: "" };

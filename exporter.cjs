@@ -1,6 +1,7 @@
 // ゲームの書き出し: ほかの PC でもそのまま遊べるフォルダを作る (Electron のメインプロセスから使う)。
 // 1 個だけの exe は、SDL3 と画像と音も exe の中に入れる。zip は、同じフォルダを 1 個のファイルに固めたもの。
 //   ゲーム名/ ゲーム名.exe  SDL3.dll (画面を使うとき)  data/ (画像と音)  と、プログラムが読むファイル
+// Linux では「ゲーム名」(拡張子なし) と libSDL3.so.0 になる。作った Linux と同じか、新しい Linux で動く (glibc の版のため)
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const zlib = require("node:zlib");
@@ -11,9 +12,11 @@ const { OWN_NEW } = require("./runner.cjs");
 function safeName(name) {
   const s = String(name || "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim().slice(0, 80).replace(/[. ]+$/, "");
   if (!s) return "game";
+  if (process.platform !== "win32" && /^(data|libSDL3\.so\.0)$/.test(s)) return `_${s}`; // 拡張子がないので、一緒に入れるものとぶつかる
   return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s) ? `_${s}` : s;
 }
 
+const EXE = process.platform === "win32" ? ".exe" : "";
 const exists = (p) => fs.stat(p).then(() => true, () => false);
 
 // 書き出す先。同じ名前の、書き出しとは関係のないフォルダがあれば、番号を付けて別にする
@@ -21,7 +24,7 @@ async function targetDir(parent, name) {
   for (let i = 1; ; i++) {
     const dir = path.join(parent, i === 1 ? name : `${name} (${i})`);
     if (!await exists(dir)) return { dir, replace: false };
-    if (await exists(path.join(dir, `${name}.exe`))) return { dir, replace: true };
+    if (await exists(path.join(dir, `${name}${EXE}`))) return { dir, replace: true };
     if (!(await fs.readdir(dir).catch(() => ["?"])).length) return { dir, replace: false };
   }
 }
@@ -71,7 +74,7 @@ async function dataFiles(cpp, dir) {
 }
 
 // req: { cpp, fast, gpuGl, projectDir, assets: [{ path, dataUrl }] }  single: 1 個だけの exe にする (dir には exe だけができる)
-async function exportGame({ execFile, tmpDir, runtimeDir }, req, dir, name, single = false) {
+async function exportGame({ execFile, tmpDir, runtimeDir, findSdl }, req, dir, name, single = false) {
   const run = (args, cwd) => new Promise((resolve) => {
     execFile("g++", args, { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => resolve({ err, out: String(stdout || ""), log: `${stdout || ""}${stderr || ""}` }));
   });
@@ -82,7 +85,9 @@ async function exportGame({ execFile, tmpDir, runtimeDir }, req, dir, name, sing
     await fs.writeFile(cpp, req.fast || req.cpp, "utf8"); // fast: 裏で速く書きかえた C++ (答えは同じ)
     const sdl = req.cpp.includes("rt_stage_enable(");
     const args = ["-std=c++20", "-O2", "-fpeel-loops", "-ftree-partial-pre", "-s", "-DRT_EXPORT"];
-    if (sdl) args.push("-DRT_SDL3", "-mwindows");
+    const win = process.platform === "win32", kit = sdl && !win ? await findSdl() : null;
+    if (sdl && !win && !kit) return { ok: false, missing: "sdl", log: "SDL3 が見つかりません" };
+    if (sdl) args.push("-DRT_SDL3", ...(win ? ["-mwindows"] : kit.flags));
     if (req.gpuGl) args.push("-DRT_GPU_GL");
     if (!OWN_NEW.test(req.cpp)) args.push("-DRT_FAST_NEW=1"); // new と delete を速くする (rt_alloc.hpp)
     const packed = assetsOf(req.assets), extra = [];
@@ -93,9 +98,9 @@ async function exportGame({ execFile, tmpDir, runtimeDir }, req, dir, name, sing
       await Promise.all(packed.map((p, i) => fs.writeFile(path.join(work, `img${i}`), p.data)));
     }
     // C++ の部品は exe の中に入れる (-static)。SDL3 は、1 個だけの exe のときは中に入れ、フォルダのときは DLL を使う
-    args.push("-I", runtimeDir, "-o", exe, cpp, path.join(runtimeDir, "rt_export.cpp"), ...extra, "-static");
-    if (process.platform === "win32") args.push("-Wl,--stack,8388608"); // runner.cjs と同じ
-    if (sdl) args.push(...(single ? SDL_STATIC : ["-l:libSDL3.dll.a"]));
+    args.push("-I", runtimeDir, "-o", exe, cpp, path.join(runtimeDir, "rt_export.cpp"), ...extra);
+    if (win) args.push("-static", "-Wl,--stack,8388608", ...(!sdl ? [] : single ? SDL_STATIC : ["-l:libSDL3.dll.a"])); // stack は runner.cjs と同じ
+    else args.push("-static-libstdc++", "-static-libgcc", "-pthread", ...(sdl ? ["-Wl,-rpath,$ORIGIN", ...kit.libs.filter((l, i, all) => l !== "-Xlinker" && all[i - 1] !== "-Xlinker")] : [])); // 自分と同じフォルダの SDL3 を使う
     let b = await run(args, work);
     if (b.err && req.fast && b.err.code !== "ENOENT" && !isSdlMissing(b.log)) { // 書きかえのせいでビルドできないときは、ふつうの C++ で作る
       await fs.writeFile(cpp, req.cpp, "utf8");
@@ -108,15 +113,18 @@ async function exportGame({ execFile, tmpDir, runtimeDir }, req, dir, name, sing
     }
     const files = single ? [] : await dataFiles(req.cpp, req.projectDir);
     let dll;
-    if (sdl && !single) {
+    if (sdl && !win) { // 同梱の SDL3 か、パソコンに入っている SDL3 (どちらも、同じ名前で一緒に入れる)
+      dll = kit.libs.find((l) => l.endsWith("libSDL3.so.0")) ?? (await run(["-print-file-name=libSDL3.so"])).out.trim();
+      if (!await exists(dll)) return { ok: false, missing: "sdl", log: "libSDL3.so.0 が見つかりません" };
+    } else if (sdl && !single) {
       const lib = (await run(["-print-file-name=libSDL3.dll.a"])).out.trim();
       dll = path.join(path.dirname(lib), "..", "bin", "SDL3.dll");
       if (!await exists(dll)) return { ok: false, missing: "sdl", log: "SDL3.dll が見つかりません" };
     }
     try {
       await fs.mkdir(dir, { recursive: true });
-      await fs.copyFile(exe, path.join(dir, `${name}.exe`));
-      if (dll) await fs.copyFile(dll, path.join(dir, "SDL3.dll"));
+      await fs.copyFile(exe, path.join(dir, `${name}${EXE}`));
+      if (dll) await fs.copyFile(await fs.realpath(dll), path.join(dir, win ? "SDL3.dll" : "libSDL3.so.0"));
       for (const p of single ? [] : packed) {
         await fs.mkdir(path.join(dir, "data"), { recursive: true });
         await fs.writeFile(path.join(dir, "data", p.name), p.data);
@@ -126,16 +134,16 @@ async function exportGame({ execFile, tmpDir, runtimeDir }, req, dir, name, sing
         await fs.copyFile(path.join(req.projectDir, f), path.join(dir, f));
       }
     } catch (e) {
-      const busy = e.code === "EBUSY" || e.code === "EPERM" || e.code === "EACCES";
+      const busy = e.code === "EBUSY" || e.code === "EPERM" || e.code === "EACCES" || e.code === "ETXTBSY";
       return { ok: false, log: busy ? "ファイルを書けませんでした。前に書き出したゲームが動いていたら、閉じてからもう一度試してください" : `ファイルを書けませんでした: ${e.message}` };
     }
-    return { ok: true, log: b.log, dir, exe: path.join(dir, `${name}.exe`), files };
+    return { ok: true, log: b.log, dir, exe: path.join(dir, `${name}${EXE}`), files };
   } finally {
     await fs.rm(work, { recursive: true, force: true }).catch(() => {});
   }
 }
 
-// files: [{ name: "フォルダ/名前", data: Buffer }] -> zip の中身。名前は UTF-8
+// files: [{ name: "フォルダ/名前", data: Buffer, mode: Linux での権限 (なければ Windows の zip) }] -> zip の中身。名前は UTF-8
 function makeZip(files, now = new Date()) {
   const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -154,8 +162,9 @@ function makeZip(files, now = new Date()) {
     h.writeUInt32LE(f.data.length, 18);
     h.writeUInt16LE(name.length, 22);
     const where = Buffer.alloc(14); // コメントなどはなし。最後の 4 バイトが、ファイルの始まる場所
+    if (f.mode) where.writeUInt32LE((f.mode << 16) >>> 0, 6); // 実行できる印が消えないように
     where.writeUInt32LE(at, 10);
-    list.push(Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), h, where, name);
+    list.push(Buffer.from([0x50, 0x4b, 1, 2, 20, f.mode ? 3 : 0]), h, where, name);
     body.push(Buffer.from([0x50, 0x4b, 3, 4]), h, name, packed);
     at += 4 + h.length + name.length + packed.length;
   }
@@ -180,7 +189,7 @@ async function exportZip(deps, req, zipPath, name) {
     for (const e of await fs.readdir(dir, { recursive: true, withFileTypes: true })) {
       if (!e.isFile()) continue;
       const p = path.join(e.parentPath, e.name);
-      files.push({ name: path.relative(work, p).split(path.sep).join("/"), data: await fs.readFile(p) });
+      files.push({ name: path.relative(work, p).split(path.sep).join("/"), data: await fs.readFile(p), ...(EXE ? {} : { mode: (await fs.stat(p)).mode }) });
     }
     try { await fs.writeFile(zipPath, makeZip(files)); } catch (e) { return { ok: false, log: `zip を書けませんでした。ほかのソフトで開いていたら、閉じてからもう一度試してください (${e.code || e.message})` }; }
     return { ok: true, log: r.log, dir: zipPath, exe: zipPath, files: r.files };

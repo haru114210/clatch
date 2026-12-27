@@ -2,6 +2,25 @@
 //  - どこから起動しても、exe のあるフォルダで動く (画像は data フォルダ)
 //  - エラーで止まったときは、窓を出して知らせる (コンソールが見えないため)
 //  - 画面を使わないプログラムは、終わったあとに結果を読めるように、すぐには閉じない
+#ifndef _WIN32
+#include <cstdlib>
+#include <string>
+#include <unistd.h>
+#ifdef RT_SDL3
+#include <SDL3/SDL.h>
+void rt_export_error(const char* msg) { SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "エラーで止まりました", msg, nullptr); }
+#else
+void rt_export_error(const char*) {} // ターミナルに出ている
+#endif
+static const int rt_export_init = [] {
+  std::string p(32768, '\0');
+  const auto n = readlink("/proc/self/exe", p.data(), p.size());
+  p.resize(n > 0 ? static_cast<std::size_t>(n) : 0);
+  if (const auto cut = p.rfind('/'); cut != std::string::npos && chdir(p.substr(0, cut + 1).c_str()) != 0) {} // 動けなくても、ゲームは始める
+  setenv("CLATCH_ASSETS", "data", 1);
+  return 0;
+}();
+#else
 #include <windows.h>
 #include <conio.h>
 #include <cstdio>
@@ -73,3 +92,4 @@ static const int rt_export_init = [] {
 #endif
   return 0;
 }();
+#endif
