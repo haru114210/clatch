@@ -2070,6 +2070,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
   out.push("  return rt_run(tasks, argc > 1 ? std::atol(argv[1]) : -1);");
   out.push("}");
   if (out.some((l) => /\brt_(draw_text|text_width)/.test(l))) { out.splice(textAt, 0, "#define RT_TEXT // 文字をかく (フォントを使えるようにする)"); includeAt++; }
+  if (out.some((l) => /\brt_model3d/.test(l))) { out.splice(textAt, 0, "#define RT_MODELS // 3D モデルのファイルを読む"); includeAt++; }
   const text = out.join("\n");
   out.splice(includeAt, 0, ...headersFor(text).filter((h) => !(prog.cppIncludes ?? []).includes(h)).map((h) => `#include <${h}>`));
   return out.join("\n") + "\n";

@@ -62,11 +62,19 @@ async function dataFiles(cpp, dir) {
     const name = path.normalize(plain(m[1]));
     if (!/\.\w{1,10}$/.test(name) || /[:*?<>|]/.test(name) || path.isAbsolute(name) || name.split(path.sep).includes("..") || /\.(exe|dll|(clatch|blocklab)\.json)$/i.test(name)) continue;
     if (await fs.stat(path.join(dir, name)).then((s) => s.isFile(), () => false)) out.add(name);
-    if (/\.obj$/i.test(name)) { // 3D モデルの、材料の色のファイルも一緒に
-      const text = await fs.readFile(path.join(dir, name), "utf8").catch(() => "");
-      for (const l of text.matchAll(/^\s*mtllib\s+(.+?)\s*$/gm)) {
-        const mtl = path.normalize(path.join(path.dirname(name), l[1]));
-        if (!path.isAbsolute(l[1]) && !mtl.split(path.sep).includes("..") && await fs.stat(path.join(dir, mtl)).then((s) => s.isFile(), () => false)) out.add(mtl);
+    if (/\.obj$/i.test(name)) { // 3D モデルの、材料のファイルと、はる絵も一緒に
+      const at = path.dirname(name), read = (f) => fs.readFile(path.join(dir, f), "utf8").catch(() => "");
+      const add = async (f) => { // フォルダの中にあれば入れる
+        const rel = path.normalize(f);
+        if (path.isAbsolute(f) || /[:*?<>|]/.test(rel) || rel.split(path.sep).includes("..") || !(await fs.stat(path.join(dir, rel)).then((s) => s.isFile(), () => false))) return "";
+        out.add(rel);
+        return rel;
+      };
+      const named = (text, key) => [...text.matchAll(new RegExp(`^[ \\t]*${key}[ \\t]+(.+?)\\s*$`, "gm"))].map((l) => (l[1].startsWith("-") ? l[1].split(/\s+/).pop() : l[1]).replace(/\\/g, "/"));
+      for (const m of named(await read(name), "mtllib")) {
+        const mtl = !path.isAbsolute(m) && await add(path.join(at, m));
+        // 絵を探す順番は、runtime/rt_3d.hpp の rt_skin_load と同じ
+        if (mtl) for (const f of named(await read(mtl), "map_Kd")) (!path.isAbsolute(f) && (await add(path.join(at, f)) || await add(f))) || await add(path.join(at, f.split("/").pop()));
       }
     }
   }

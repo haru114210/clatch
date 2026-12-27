@@ -3,13 +3,7 @@
 // 前後の重なりと影は GPU (OpenGL 3.3) が計算する。向き: x は右、y は上、z は手前がプラス。角度はラジアン。
 #pragma once
 #include <array>
-#include <charconv>
 #include <cmath>
-#include <fstream>
-#include <iterator>
-#include <map>
-#include <string>
-#include <string_view>
 #include <vector>
 
 struct rt_v3 {
@@ -52,16 +46,39 @@ struct rt_shape_t {
 };
 enum rt_mesh_kind { RT_BOX, RT_BALL, RT_CYLINDER, RT_CONE, RT_TRI3, RT_MESHES }; // RT_MESHES 以上は、ファイルから読んだモデル
 
-// ---- ファイルの 3D モデル (.obj)。面 (f)・点 (v。うしろに色も書ける)・面の向き (vn)・材料の色 (mtllib と usemtl。Kd だけ) を使う ----
-constexpr int RT_MESH_STEP = 9; // 1 点は 場所 3 つ・面の向き 3 つ・色 3 つ
+constexpr int RT_MESH_STEP = 11; // 1 点は 場所 3 つ・面の向き 3 つ・色 3 つ・絵の中の場所 2 つ
+struct rt_part_t { // 続いている点のうち、同じ絵をはる所。skin は絵の番号で、0 なら絵なし
+  int first, count, skin;
+};
+struct rt_skin_t { // モデルにはる絵
+  std::string name;
+  int w, h;
+  std::vector<std::uint8_t> rgba; // GPU へ送ったら空にする
+  unsigned id;
+};
+RT_PART std::vector<rt_skin_t>& rt_skins() {
+  static std::vector<rt_skin_t> v(1); // 0 番は使わない
+  return v;
+}
 struct rt_model_t {
   std::string name;
   std::vector<float> points; // 三角形ごとに 3 点
+  std::vector<rt_part_t> parts;
 };
 RT_PART std::vector<rt_model_t>& rt_models() {
   static std::vector<rt_model_t> v;
   return v;
 }
+#ifdef RT_MODELS
+// ---- ファイルの 3D モデル (.obj)。使うプログラムだけが読み込む ----
+// 使うもの: 面 (f)・点 (v。うしろに色も書ける)・面の向き (vn)・絵の中の場所 (vt)・材料 (mtllib と usemtl) の色 Kd と絵 map_Kd (PNG だけ)
+#include <charconv>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <string_view>
+#include "rt_png.hpp"
 // 1 行を、空白で区切る
 RT_PART void rt_obj_words(std::string_view line, std::vector<std::string_view>& out) {
   out.clear();
@@ -95,6 +112,31 @@ RT_PART bool rt_obj_read(const std::string& name, std::string& text) {
   text.assign(std::istreambuf_iterator<char>(in), {});
   return true;
 }
+// 1 行の 2 つ目からあと (ファイルの名前には、空白が入ることがある)。-s 1 1 のような指定があれば、最後の言葉だけ
+RT_PART std::string rt_obj_rest(const std::vector<std::string_view>& w) {
+  if (w.size() < 2) return "";
+  std::string s(w[1][0] == '-' ? w.back() : std::string_view(w[1].data(), static_cast<std::size_t>(w.back().data() + w.back().size() - w[1].data())));
+  std::replace(s.begin(), s.end(), '\\', '/');
+  return s;
+}
+// 絵の番号。使えなければ 0 (色だけでかく)
+RT_PART int rt_skin_load(const std::string& dir, const std::string& file) {
+#ifdef RT_SDL3
+  auto& all = rt_skins();
+  const std::string name = dir + "|" + file;
+  for (std::size_t i = 1; i < all.size(); i++) if (all[i].name == name) return all[i].w ? static_cast<int>(i) : 0;
+  std::string bytes, err = "ファイルを開けません";
+  rt_image img;
+  // 書いてある場所になければ、モデルと同じフォルダから、名前だけで探す
+  const bool ok = (rt_obj_read(dir + file, bytes) || rt_obj_read(file, bytes) || rt_obj_read(dir + file.substr(file.find_last_of('/') + 1), bytes)) && rt_png_decode(std::vector<std::uint8_t>(bytes.begin(), bytes.end()), img, err);
+  if (!ok) std::fprintf(stderr, "3D モデルの絵「%s」を使えないので、色だけでかきます: %s\n", file.c_str(), err.c_str());
+  all.push_back({name, ok ? img.w : 0, ok ? img.h : 0, ok ? std::move(img.rgba) : std::vector<std::uint8_t>(), 0});
+  return ok ? static_cast<int>(all.size()) - 1 : 0;
+#else
+  (void)dir; (void)file;
+  return 0;
+#endif
+}
 // 読んだモデルの番号 (同じ名前なら、前に読んだものを使う)
 RT_PART int rt_model_load(const std::string& name, const char* bid) {
   auto& all = rt_models();
@@ -103,9 +145,11 @@ RT_PART int rt_model_load(const std::string& name, const char* bid) {
   if (!rt_obj_read(name, text)) rt_fail(("ファイル「" + name + "」を開けません").c_str(), bid);
   rt_model_t m;
   m.name = name;
-  std::vector<rt_v3> at, dye, face; // 点の場所・点の色 (なければ x が負)・面の向き
-  std::map<std::string, rt_v3, std::less<>> paint;
-  rt_v3 now{1, 1, 1};
+  std::vector<rt_v3> at, dye, face, spot; // 点の場所・点の色 (なければ x が負)・面の向き・絵の中の場所
+  struct paint_t { rt_v3 color{1, 1, 1}; int skin = 0; };
+  std::map<std::string, paint_t, std::less<>> paint;
+  std::map<int, std::vector<float>> by; // 絵ごとの点
+  paint_t now;
   const auto dir = [&] { const auto cut = name.find_last_of("/\\"); return cut == std::string::npos ? std::string() : name.substr(0, cut + 1); };
   // 番号は 1 から。負の数は、うしろから数える。なければ -1
   const auto index = [](std::string_view s, std::size_t n) { int k = 0; std::from_chars(s.data(), s.data() + s.size(), k); const long long i = k > 0 ? k - 1LL : k < 0 ? static_cast<long long>(n) + k : -1; return i >= 0 && i < static_cast<long long>(n) ? static_cast<int>(i) : -1; };
@@ -116,39 +160,49 @@ RT_PART int rt_model_load(const std::string& name, const char* bid) {
       dye.push_back(w.size() >= 7 ? rt_v3{num(4), num(5), num(6)} : rt_v3{-1, 0, 0});
     } else if (w[0] == "vn") {
       face.push_back({num(1), num(2), num(3)});
+    } else if (w[0] == "vt") {
+      spot.push_back({num(1), 1 - num(2), 0}); // .obj は下が 0、絵は上が 0
     } else if (w[0] == "mtllib" && w.size() > 1) { // 材料のファイルがなくても、形はかける
       std::string mtl, cur;
-      if (rt_obj_read(dir() + std::string(w[1].data(), static_cast<std::size_t>(w.back().data() + w.back().size() - w[1].data())), mtl))
+      if (rt_obj_read(dir() + rt_obj_rest(w), mtl))
         rt_obj_lines(mtl, [&](const std::vector<std::string_view>& q) {
           if (q[0] == "newmtl") cur = q.size() > 1 ? std::string(q[1]) : "";
-          else if (q[0] == "Kd" && q.size() > 3) paint[cur] = {rt_obj_num(q[1]), rt_obj_num(q[2]), rt_obj_num(q[3])};
+          else if (q[0] == "Kd" && q.size() > 3) paint[cur].color = {rt_obj_num(q[1]), rt_obj_num(q[2]), rt_obj_num(q[3])};
+          else if (q[0] == "map_Kd" && q.size() > 1) paint[cur].skin = rt_skin_load(dir(), rt_obj_rest(q));
         });
     } else if (w[0] == "usemtl") {
       const auto it = w.size() > 1 ? paint.find(w[1]) : paint.end();
-      now = it == paint.end() ? rt_v3{1, 1, 1} : it->second;
+      now = it == paint.end() ? paint_t() : it->second;
+      if (now.skin) now.color = {1, 1, 1}; // 絵があれば、絵の色のまま
     } else if (w[0] == "f") {
-      struct corner_t { int v, n; };
+      struct corner_t { int v, n, t; };
       std::vector<corner_t> c;
       for (std::size_t i = 1; i < w.size(); i++) { // 点・点/絵・点/絵/向き・点//向き
         const std::size_t a = w[i].find('/'), b = a == std::string_view::npos ? a : w[i].find('/', a + 1);
-        c.push_back({index(w[i].substr(0, a), at.size()), b == std::string_view::npos ? -1 : index(w[i].substr(b + 1), face.size())});
+        c.push_back({index(w[i].substr(0, a), at.size()), b == std::string_view::npos ? -1 : index(w[i].substr(b + 1), face.size()), a == std::string_view::npos ? -1 : index(w[i].substr(a + 1, b == std::string_view::npos ? b : b - a - 1), spot.size())});
         if (c.back().v < 0) rt_fail(("3D モデル「" + name + "」がこわれています (ない点の番号を使っています)").c_str(), bid);
       }
+      auto& points = by[now.skin];
       for (std::size_t i = 2; i < c.size(); i++) { // 四角形などは、三角形に分ける
         const corner_t t[3] = {c[0], c[i - 1], c[i]};
         const auto p = [&](int k) { return at[static_cast<std::size_t>(t[k].v)]; };
         const rt_v3 flat = rt_unit(rt_cross(p(1) - p(0), p(2) - p(0)));
         for (int k = 0; k < 3; k++) {
-          const rt_v3 q = p(k), n = t[k].n < 0 ? flat : rt_unit(face[static_cast<std::size_t>(t[k].n)]), own = dye[static_cast<std::size_t>(t[k].v)], col = own.x < 0 ? now : own;
-          for (double x : {q.x, q.y, q.z, n.x, n.y, n.z, std::clamp(col.x, 0.0, 1.0), std::clamp(col.y, 0.0, 1.0), std::clamp(col.z, 0.0, 1.0)}) m.points.push_back(static_cast<float>(x));
+          const rt_v3 q = p(k), n = t[k].n < 0 ? flat : rt_unit(face[static_cast<std::size_t>(t[k].n)]), own = dye[static_cast<std::size_t>(t[k].v)], col = own.x < 0 ? now.color : own, uv = t[k].t < 0 ? rt_v3{} : spot[static_cast<std::size_t>(t[k].t)];
+          for (double x : {q.x, q.y, q.z, n.x, n.y, n.z, std::clamp(col.x, 0.0, 1.0), std::clamp(col.y, 0.0, 1.0), std::clamp(col.z, 0.0, 1.0), uv.x, uv.y}) points.push_back(static_cast<float>(x));
         }
       }
     }
   });
+  for (const auto& [skin, points] : by) {
+    m.parts.push_back({static_cast<int>(m.points.size() / RT_MESH_STEP), static_cast<int>(points.size() / RT_MESH_STEP), skin});
+    m.points.insert(m.points.end(), points.begin(), points.end());
+  }
   if (m.points.empty()) rt_fail(("ファイル「" + name + "」に、3D の形 (面) がありません。.obj のファイルを使ってください").c_str(), bid);
   all.push_back(std::move(m));
   return static_cast<int>(all.size()) - 1;
 }
+#endif
 
 #ifdef RT_SDL3
 #define RT_GL3_LIST(X) \
@@ -159,7 +213,7 @@ RT_PART int rt_model_load(const std::string& name, const char* bid) {
   X(void, GenVertexArrays, (int, unsigned*)) X(void, BindVertexArray, (unsigned)) X(void, EnableVertexAttribArray, (unsigned)) X(void, VertexAttribPointer, (unsigned, int, unsigned, unsigned char, int, const void*)) X(void, VertexAttribDivisor, (unsigned, unsigned)) \
   X(void, GenFramebuffers, (int, unsigned*)) X(void, BindFramebuffer, (unsigned, unsigned)) X(void, FramebufferTexture2D, (unsigned, unsigned, unsigned, unsigned, int)) X(void, FramebufferRenderbuffer, (unsigned, unsigned, unsigned, unsigned)) X(unsigned, CheckFramebufferStatus, (unsigned)) \
   X(void, GenRenderbuffers, (int, unsigned*)) X(void, BindRenderbuffer, (unsigned, unsigned)) X(void, RenderbufferStorageMultisample, (unsigned, int, unsigned, int, int)) X(void, BlitFramebuffer, (int, int, int, int, int, int, int, int, unsigned, unsigned)) \
-  X(void, GenTextures, (int, unsigned*)) X(void, BindTexture, (unsigned, unsigned)) X(void, TexImage2D, (unsigned, int, int, int, int, int, unsigned, unsigned, const void*)) X(void, TexParameteri, (unsigned, unsigned, int)) \
+  X(void, GenTextures, (int, unsigned*)) X(void, BindTexture, (unsigned, unsigned)) X(void, ActiveTexture, (unsigned)) X(void, GenerateMipmap, (unsigned)) X(void, TexImage2D, (unsigned, int, int, int, int, int, unsigned, unsigned, const void*)) X(void, TexParameteri, (unsigned, unsigned, int)) \
   X(void, Enable, (unsigned)) X(void, Disable, (unsigned)) X(void, DepthMask, (unsigned char)) X(void, BlendFunc, (unsigned, unsigned)) X(void, PolygonOffset, (float, float)) X(void, Viewport, (int, int, int, int)) X(void, ClearColor, (float, float, float, float)) X(void, Clear, (unsigned)) \
   X(void, DrawArraysInstanced, (unsigned, int, int, int)) X(void, PixelStorei, (unsigned, int)) X(void, ReadPixels, (int, int, int, int, unsigned, unsigned, void*)) X(void, GetIntegerv, (unsigned, int*)) X(void, DrawBuffer, (unsigned)) X(void, ReadBuffer, (unsigned))
 
@@ -172,8 +226,10 @@ struct rt_scene_t {
   SDL_GLContext ctx = nullptr;
   SDL_Texture* tex = nullptr;
   int w = 0, h = 0;
-  unsigned prog = 0, shade = 0, vao = 0, mesh = 0, inst = 0, fbo = 0, out = 0, rbo[3] = {}, sfbo = 0, stex = 0;
-  std::vector<int> first, count; // 形の種類ごとの、点の始まりと数
+  std::size_t skins = 1; // GPU へ送った絵の数 (0 番は使わない)
+  unsigned prog[2] = {}, shade[2] = {}, now = 0; // かき方と、影のかき方。[1] は絵のあるモデル用 (使うときに作る)。now は今使っているもの
+  unsigned vao = 0, mesh = 0, inst = 0, fbo = 0, out = 0, rbo[3] = {}, sfbo = 0, stex = 0;
+  std::vector<std::vector<rt_part_t>> parts; // 形の種類ごとの、点の始まりと数
   std::size_t models = 0;        // GPU へ送ったモデルの数
 #define X(ret, name, args) ret (*name) args = nullptr;
   RT_GL3_LIST(X)
@@ -183,14 +239,13 @@ RT_PART rt_scene_t& rt_scene() {
   static rt_scene_t s;
   return s;
 }
-// 形の点を作る。1 点は 場所 3 つ・面の向き 3 つ・色 3 つ (ここで作る形は、いつも白)
+// 形の点を作る。ここで作る形は、いつも白で、絵はない
 RT_PART std::vector<float> rt_mesh_make(rt_scene_t& s) {
   std::vector<float> v;
-  s.first.assign(RT_MESHES, 0);
-  s.count.assign(RT_MESHES, 0);
-  const auto put = [&](rt_v3 p, rt_v3 n) { n = rt_unit(n); for (double k : {p.x, p.y, p.z, n.x, n.y, n.z, 1.0, 1.0, 1.0}) v.push_back(static_cast<float>(k)); };
-  const auto begin = [&](int k) { s.first[static_cast<std::size_t>(k)] = static_cast<int>(v.size() / RT_MESH_STEP); };
-  const auto end = [&](int k) { s.count[static_cast<std::size_t>(k)] = static_cast<int>(v.size() / RT_MESH_STEP) - s.first[static_cast<std::size_t>(k)]; };
+  s.parts.assign(RT_MESHES, {rt_part_t{0, 0, 0}});
+  const auto put = [&](rt_v3 p, rt_v3 n) { n = rt_unit(n); for (double k : {p.x, p.y, p.z, n.x, n.y, n.z, 1.0, 1.0, 1.0, 0.0, 0.0}) v.push_back(static_cast<float>(k)); };
+  const auto begin = [&](int k) { s.parts[static_cast<std::size_t>(k)][0].first = static_cast<int>(v.size() / RT_MESH_STEP); };
+  const auto end = [&](int k) { auto& p = s.parts[static_cast<std::size_t>(k)][0]; p.count = static_cast<int>(v.size() / RT_MESH_STEP) - p.first; };
   const double TAU = 6.283185307179586;
   begin(RT_BOX);
   for (int a = 0; a < 3; a++) for (int side = -1; side <= 1; side += 2) {
@@ -226,8 +281,8 @@ RT_PART std::vector<float> rt_mesh_make(rt_scene_t& s) {
   for (rt_v3 p : {rt_v3{0, 0, 0}, rt_v3{1, 0, 0}, rt_v3{0, 1, 0}}) put(p, {0, 0, 1});
   end(RT_TRI3);
   for (const auto& m : rt_models()) {
-    s.first.push_back(static_cast<int>(v.size() / RT_MESH_STEP));
-    s.count.push_back(static_cast<int>(m.points.size() / RT_MESH_STEP));
+    s.parts.push_back(m.parts);
+    for (auto& p : s.parts.back()) p.first += static_cast<int>(v.size() / RT_MESH_STEP);
     v.insert(v.end(), m.points.begin(), m.points.end());
   }
   s.models = rt_models().size();
@@ -249,7 +304,20 @@ RT_PART unsigned rt_gl3_program(rt_scene_t& s, const char* vs, const char* fs) {
   return ok ? p : 0;
 }
 constexpr int RT_SHADE = 2048; // 影の絵の大きさ
-#define RT_GL3_IN "#version 330 core\nlayout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 c;layout(location=3) in vec3 X;layout(location=4) in vec3 Y;layout(location=5) in vec3 Z;layout(location=6) in vec4 col;layout(location=7) in vec3 dye;\n"
+#define RT_GL3_IN "layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 c;layout(location=3) in vec3 X;layout(location=4) in vec3 Y;layout(location=5) in vec3 Z;layout(location=6) in vec4 col;layout(location=7) in vec3 dye;layout(location=8) in vec2 at;\n"
+// skin: 絵をはるもの。絵のすけている所 (木の葉のすき間など) は、かかない
+RT_PART void rt_scene_programs(rt_scene_t& s, int skin) {
+  const std::string head = std::string("#version 330 core\n") + (skin ? "#define SKIN\n" : "");
+  s.prog[skin] = rt_gl3_program(s, (head + RT_GL3_IN "uniform mat4 vp;uniform mat4 sp;uniform float texel;out vec3 w;out vec3 nn;out vec4 k;out vec4 q;out vec2 uv;"
+    "void main(){uv=at;w=c+X*p.x+Y*p.y+Z*p.z;nn=X*(n.x/max(dot(X,X),1e-12))+Y*(n.y/max(dot(Y,Y),1e-12))+Z*(n.z/max(dot(Z,Z),1e-12));nn/=max(length(nn),1e-12);k=col.abgr*vec4(dye,1.);q=sp*vec4(w+nn*texel,1.);gl_Position=vp*vec4(w,1.);}").c_str(),
+    (head + "in vec3 w;in vec3 nn;in vec4 k;in vec4 q;in vec2 uv;out vec4 o;uniform vec3 eye;uniform vec3 sun;uniform sampler2DShadow shade;uniform sampler2D skin;\n"
+    "void main(){vec4 k2=k;\n#ifdef SKIN\nvec4 e=texture(skin,uv);if(e.a<.5)discard;k2.rgb*=e.rgb;\n#endif\n"
+    "vec3 N=normalize(nn);if(dot(N,eye-w)<0.)N=-N;float d=max(dot(N,sun),0.),s=1.;vec3 t=q.xyz*.5+.5;"
+    "if(d>0.&&all(greaterThan(t.xy,vec2(0.)))&&all(lessThan(t.xy,vec2(1.)))){s=0.;for(int i=0;i<4;i++)s+=texture(shade,vec3(t.xy+(vec2(i&1,i>>1)*1.5-.75)/2048.,min(t.z,1.)));s/=4.;}"
+    "vec3 l=mix(vec3(.40,.41,.46),vec3(.56,.60,.68),N.y*.5+.5)+vec3(.62,.57,.48)*d*s;o=vec4(min(k2.rgb*l,1.)*k2.a,k2.a);}").c_str());
+  s.shade[skin] = rt_gl3_program(s, (head + RT_GL3_IN "uniform mat4 sp;out vec2 uv;void main(){uv=at;gl_Position=sp*vec4(c+X*p.x+Y*p.y+Z*p.z,1.);}").c_str(),
+    (head + "in vec2 uv;uniform sampler2D skin;\nvoid main(){\n#ifdef SKIN\nif(texture(skin,uv).a<.5)discard;\n#endif\n}").c_str());
+}
 RT_PART bool rt_scene_init(rt_scene_t& s) {
   if (s.tried) return s.ready;
   s.tried = true;
@@ -263,14 +331,8 @@ RT_PART bool rt_scene_init(rt_scene_t& s) {
   RT_GL3_LIST(X)
 #undef X
   if (ok) {
-    s.prog = rt_gl3_program(s, RT_GL3_IN "uniform mat4 vp;uniform mat4 sp;uniform float texel;out vec3 w;out vec3 nn;out vec4 k;out vec4 q;"
-      "void main(){w=c+X*p.x+Y*p.y+Z*p.z;nn=X*(n.x/max(dot(X,X),1e-12))+Y*(n.y/max(dot(Y,Y),1e-12))+Z*(n.z/max(dot(Z,Z),1e-12));nn/=max(length(nn),1e-12);k=col.abgr*vec4(dye,1.);q=sp*vec4(w+nn*texel,1.);gl_Position=vp*vec4(w,1.);}",
-      "#version 330 core\nin vec3 w;in vec3 nn;in vec4 k;in vec4 q;out vec4 o;uniform vec3 eye;uniform vec3 sun;uniform sampler2DShadow shade;"
-      "void main(){vec3 N=normalize(nn);if(dot(N,eye-w)<0.)N=-N;float d=max(dot(N,sun),0.),s=1.;vec3 t=q.xyz*.5+.5;"
-      "if(d>0.&&all(greaterThan(t.xy,vec2(0.)))&&all(lessThan(t.xy,vec2(1.)))){s=0.;for(int i=0;i<4;i++)s+=texture(shade,vec3(t.xy+(vec2(i&1,i>>1)*1.5-.75)/2048.,min(t.z,1.)));s/=4.;}"
-      "vec3 l=mix(vec3(.40,.41,.46),vec3(.56,.60,.68),N.y*.5+.5)+vec3(.62,.57,.48)*d*s;o=vec4(min(k.rgb*l,1.)*k.a,k.a);}");
-    s.shade = rt_gl3_program(s, RT_GL3_IN "uniform mat4 sp;void main(){gl_Position=sp*vec4(c+X*p.x+Y*p.y+Z*p.z,1.);}", "#version 330 core\nvoid main(){}");
-    ok = s.prog && s.shade;
+    rt_scene_programs(s, 0);
+    ok = s.prog[0] && s.shade[0];
   }
   if (ok) {
     const std::vector<float> v = rt_mesh_make(s);
@@ -280,7 +342,8 @@ RT_PART bool rt_scene_init(rt_scene_t& s) {
     s.GenBuffers(1, &s.inst);
     s.BindBuffer(0x8892, s.mesh);
     s.BufferData(0x8892, static_cast<std::ptrdiff_t>(v.size() * sizeof(float)), v.data(), 0x88E4);
-    for (unsigned i = 0; i < 8; i++) s.EnableVertexAttribArray(i);
+    for (unsigned i = 0; i < 9; i++) s.EnableVertexAttribArray(i);
+    s.VertexAttribPointer(8, 2, 0x1406, 0, RT_MESH_STEP * 4, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(36)));
     for (unsigned i : {0u, 1u, 7u}) s.VertexAttribPointer(i, 3, 0x1406, 0, RT_MESH_STEP * 4, reinterpret_cast<const void*>(static_cast<std::uintptr_t>((i == 7 ? 2 : i) * 12)));
     for (unsigned i = 2; i < 7; i++) s.VertexAttribDivisor(i, 1);
     s.GenFramebuffers(1, &s.fbo);
@@ -324,11 +387,17 @@ RT_PART bool rt_scene_size(rt_scene_t& s, SDL_Renderer* ren, int w, int h) {
   s.FramebufferRenderbuffer(0x8D40, 0x8D00, 0x8D41, s.rbo[1]);
   return s.CheckFramebufferStatus(0x8D40) == 0x8CD5;
 }
-RT_PART void rt_scene_draw(rt_scene_t& s, std::size_t k, std::size_t from, std::size_t n) {
+// how: かき方 2 つ (s.prog か s.shade)
+RT_PART void rt_scene_draw(rt_scene_t& s, const unsigned* how, std::size_t k, std::size_t from, std::size_t n) {
   if (!n) return;
   for (unsigned i = 0; i < 4; i++) s.VertexAttribPointer(2 + i, 3, 0x1406, 0, sizeof(rt_shape_t), reinterpret_cast<const void*>(from * sizeof(rt_shape_t) + i * 12));
   s.VertexAttribPointer(6, 4, 0x1401, 1, sizeof(rt_shape_t), reinterpret_cast<const void*>(from * sizeof(rt_shape_t) + 48));
-  s.DrawArraysInstanced(0x0004, s.first[k], s.count[k], static_cast<int>(n));
+  for (const rt_part_t& p : s.parts[k]) {
+    const unsigned use = how[p.skin ? 1 : 0];
+    if (s.now != use) s.UseProgram(s.now = use);
+    if (p.skin) s.BindTexture(0x0DE1, rt_skins()[static_cast<std::size_t>(p.skin)].id);
+    s.DrawArraysInstanced(0x0004, p.first, p.count, static_cast<int>(n));
+  }
 }
 RT_PART void rt_scene_clear(rt_scene_t& s) {
   for (auto& v : s.solid) v.clear();
@@ -379,9 +448,26 @@ RT_PART void rt_3d_show(rt_sdl_t& g) {
       s.BindBuffer(0x8892, s.mesh);
       s.BufferData(0x8892, static_cast<std::ptrdiff_t>(all.size() * sizeof(float)), all.data(), 0x88E4);
     }
+    for (; s.skins < rt_skins().size(); s.skins++) { // まだ GPU へ送っていない絵
+      if (!s.prog[1]) {
+        rt_scene_programs(s, 1);
+        if (!s.prog[1]) s.prog[1] = s.prog[0];
+        if (!s.shade[1]) s.shade[1] = s.shade[0];
+      }
+      rt_skin_t& k = rt_skins()[s.skins];
+      if (!k.w) continue; // 読めなかった絵
+      s.GenTextures(1, &k.id);
+      s.BindTexture(0x0DE1, k.id);
+      s.TexImage2D(0x0DE1, 0, 0x8058, k.w, k.h, 0, 0x1908, 0x1401, k.rgba.data());
+      s.GenerateMipmap(0x0DE1);
+      s.TexParameteri(0x0DE1, 0x2801, 0x2703);
+      s.TexParameteri(0x0DE1, 0x2800, k.w <= 64 && k.h <= 64 ? 0x2600 : 0x2601); // 小さな絵は、ドットをくっきり見せる
+      std::vector<std::uint8_t>().swap(k.rgba);
+    }
     s.BindBuffer(0x8892, s.inst);
     s.BufferData(0x8892, static_cast<std::ptrdiff_t>(s.send.size() * sizeof(rt_shape_t)), s.send.data(), 0x88E0);
-    const auto solids = [&] { for (std::size_t i = 0; i < s.solid.size(); i++) rt_scene_draw(s, i, from[i], s.solid[i].size()); };
+    const int hows = rt_skins().size() > 1 ? 2 : 1;
+    const auto solids = [&](const unsigned* how) { for (std::size_t i = 0; i < s.solid.size(); i++) rt_scene_draw(s, how, i, from[i], s.solid[i].size()); };
     s.Enable(0x0B71);
     s.DepthMask(1);
     s.Disable(0x0BE2);
@@ -389,12 +475,16 @@ RT_PART void rt_3d_show(rt_sdl_t& g) {
     s.BindFramebuffer(0x8D40, s.sfbo);
     s.Viewport(0, 0, RT_SHADE, RT_SHADE);
     s.Clear(0x0100);
-    s.UseProgram(s.shade);
-    s.UniformMatrix4fv(s.GetUniformLocation(s.shade, "sp"), 1, 0, sp);
+    for (int i = 0; i < hows; i++) {
+      s.UseProgram(s.now = s.shade[i]);
+      s.UniformMatrix4fv(s.GetUniformLocation(s.now, "sp"), 1, 0, sp);
+      if (i) s.Uniform1i(s.GetUniformLocation(s.now, "skin"), 1);
+    }
+    s.ActiveTexture(0x84C1); // モデルの絵は 1 番、影の絵は 0 番
     s.Enable(0x864F);
     s.Enable(0x8037);
     s.PolygonOffset(1.5f, 2.0f);
-    solids();
+    solids(s.shade);
     s.Disable(0x8037);
     s.Disable(0x864F);
     // 2. カメラから見てかく。光から見て、いちばん近い所より奥なら影
@@ -402,25 +492,31 @@ RT_PART void rt_3d_show(rt_sdl_t& g) {
     s.Viewport(0, 0, w, h);
     s.ClearColor(0, 0, 0, 0);
     s.Clear(0x4100);
-    s.UseProgram(s.prog);
+    s.ActiveTexture(0x84C0);
     s.BindTexture(0x0DE1, s.stex);
-    s.UniformMatrix4fv(s.GetUniformLocation(s.prog, "vp"), 1, 0, vp);
-    s.UniformMatrix4fv(s.GetUniformLocation(s.prog, "sp"), 1, 0, sp);
-    s.Uniform3f(s.GetUniformLocation(s.prog, "eye"), fl(c.eye.x), fl(c.eye.y), fl(c.eye.z));
-    s.Uniform3f(s.GetUniformLocation(s.prog, "sun"), fl(sun.x), fl(sun.y), fl(sun.z));
-    s.Uniform1f(s.GetUniformLocation(s.prog, "texel"), fl(step * 1.5));
-    s.Uniform1i(s.GetUniformLocation(s.prog, "shade"), 0);
-    solids();
+    s.ActiveTexture(0x84C1);
+    for (int i = 0; i < hows; i++) {
+      s.UseProgram(s.now = s.prog[i]);
+      if (i) s.Uniform1i(s.GetUniformLocation(s.now, "skin"), 1);
+      s.UniformMatrix4fv(s.GetUniformLocation(s.now, "vp"), 1, 0, vp);
+      s.UniformMatrix4fv(s.GetUniformLocation(s.now, "sp"), 1, 0, sp);
+      s.Uniform3f(s.GetUniformLocation(s.now, "eye"), fl(c.eye.x), fl(c.eye.y), fl(c.eye.z));
+      s.Uniform3f(s.GetUniformLocation(s.now, "sun"), fl(sun.x), fl(sun.y), fl(sun.z));
+      s.Uniform1f(s.GetUniformLocation(s.now, "texel"), fl(step * 1.5));
+      s.Uniform1i(s.GetUniformLocation(s.now, "shade"), 0);
+    }
+    solids(s.prog);
     if (!s.clear.empty()) {
       s.Enable(0x0BE2);
       s.BlendFunc(1, 0x0303);
       s.DepthMask(0);
       for (std::size_t i = 0, j; i < s.clear.size(); i = j) {
         for (j = i + 1; j < s.clear.size() && s.clear[j].first == s.clear[i].first;) j++;
-        rt_scene_draw(s, static_cast<std::size_t>(s.clear[i].first), rest + i, j - i);
+        rt_scene_draw(s, s.prog, static_cast<std::size_t>(s.clear[i].first), rest + i, j - i);
       }
       s.DepthMask(1);
     }
+    s.ActiveTexture(0x84C0);
     s.BindFramebuffer(0x8CA8, s.fbo);
     s.BindFramebuffer(0x8CA9, s.out);
     s.BlitFramebuffer(0, 0, w, h, 0, 0, w, h, 0x4000, 0x2600);
@@ -519,6 +615,7 @@ RT_PART void rt_box3d_rad(double x, double y, double z, double w, double h, doub
   const rt_turn_t t = rt_turn(yaw, pitch, roll);
   rt_3d_add(RT_BOX, {x, y, z}, t.x * w, t.y * h, t.z * d, color);
 }
+#ifdef RT_MODELS
 // ファイルのモデル。size は、ファイルに書いてある大きさの何倍か
 RT_PART void rt_model3d_rad(const rt_str& file, double x, double y, double z, double size, double yaw, double pitch, double roll, std::uint32_t color, const char* bid) {
   rt_size(size, bid);
@@ -531,6 +628,7 @@ RT_PART void rt_model3d_rad(const rt_str& file, double x, double y, double z, do
 RT_PART void rt_model3d(const rt_str& file, double x, double y, double z, double size, double yaw, const char* bid) {
   rt_model3d_rad(file, x, y, z, size, yaw, 0, 0, 0xFFFFFFFFu, bid);
 }
+#endif
 RT_PART void rt_ball3d(double x, double y, double z, double r, std::uint32_t color, const char* bid) {
   rt_size(r, bid);
   RT_3D_SAY("ball3d", {x, y, z, r}, color);

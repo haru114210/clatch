@@ -1,5 +1,6 @@
 // 3D の図形 (runtime/rt_3d.hpp) を本当に画面へかいて、画素で確かめる。
 // 実行: node tests/three.ts (g++ と SDL3 と OpenGL 3.3 が必要。窓は出ない)
+import { makePng } from "./png_util.ts";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,8 +20,13 @@ static void ok(const char* name, bool good, std::string more = "") { std::printf
 static std::string hex(std::uint32_t c) { char s[16]; std::snprintf(s, sizeof s, "%08X", static_cast<unsigned>(c)); return s; }
 static double sx(double x, double y, double z) { return rt_screen3d_x(x, y, z, "b"); }
 static double sy(double x, double y, double z) { return rt_screen3d_y(x, y, z, "b"); }
-int main() {
+int main(int argc, char**) {
   rt_stage_enable(640, 480);
+  if (argc > 1) { // いちばん最初の 1 枚が、絵つきのモデル
+    rt_camera3d(0, 0, 6, 0, 0, 0, "b"); rt_clear_all("b"); rt_model3d("skin.obj", 0, 0, 0, 2, 0, "b"); const Pic a = shot(); const auto lt = at(a, sx(-0.5, 0.5, 0), sy(-0.5, 0.5, 0)), rb = at(a, sx(0.5, -0.5, 0), sy(0.5, -0.5, 0));
+    ok("最初の 1 枚から、モデルの絵が出る", r(lt) > 90 && g(lt) < 30 && rb == 0, hex(lt) + " " + hex(rb));
+    return 0;
+  }
   rt_camera3d(0, 6, 10, 0, 0, 0, "b");
   rt_clear_all("b"); rt_box3d(0, 0.5, 2, 2, 1, 0.5, 0xFF0000FF, "b"); rt_box3d(0, 1, 0, 3, 2, 0.5, 0x0000FFFF, "b"); Pic a = shot();
   rt_clear_all("b"); rt_box3d(0, 1, 0, 3, 2, 0.5, 0x0000FFFF, "b"); rt_box3d(0, 0.5, 2, 2, 1, 0.5, 0xFF0000FF, "b"); Pic c = shot();
@@ -53,7 +59,15 @@ int main() {
   { const auto p = at(a, sx(-0.8, -0.8, 0), sy(-0.8, -0.8, 0)), q = at(a, sx(0.8, -0.8, 0), sy(0.8, -0.8, 0)), t = at(a, sx(3, 0, 0), sy(3, 0, 0)); ok("モデルをあとから足しても、点の色とほかの形が正しい", r(p) > 90 && g(p) < 60 && g(q) > 90 && r(q) < 60 && b(t) > 60 && r(t) < 60, hex(p) + " " + hex(q) + " " + hex(t)); }
   rt_clear_all("b"); rt_model3d_rad("cube.obj", 0, 0, 0, 2, 0, 0, 0, 0xFFFFFF80, "b"); a = shot(); { const int k = static_cast<int>(at(a, 320, 240) & 255); ok("半透明のモデル", k > 100 && k < 200, std::to_string(k)); }
   ok("同じファイルは 1 回だけ読む", rt_models().size() == 2, std::to_string(rt_models().size()));
-  rt_window_size(300, 200, "b"); rt_clear_all("b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF0000FF, "b"); a = shot(); ok("画面の大きさを変えたあと", a.size() == 60000 && r(at(a, 150, 100)) > 90 && at(a, 3, 3) == 0);
+  // 絵: 左上 赤・右上 緑・左下 青・右下 すけている。こちらを向いた 2×2 の板にはる
+  rt_camera3d(0, 0, 6, 0, 0, 0, "b"); rt_light3d(0, 0, 1, "b"); rt_clear_all("b"); rt_box3d(0, 0, -3, 9, 9, 0.1, 0xFFFFFFFF, "b"); rt_model3d("skin.obj", 0, 0, 0, 2, 0, "b"); a = shot();
+  { const auto lt = at(a, sx(-0.5, 0.5, 0), sy(-0.5, 0.5, 0)), rt = at(a, sx(0.5, 0.5, 0), sy(0.5, 0.5, 0)), lb = at(a, sx(-0.5, -0.5, 0), sy(-0.5, -0.5, 0)), rb = at(a, sx(0.5, -0.5, 0), sy(0.5, -0.5, 0));
+    ok("モデルの絵の向きと、すけた所", r(lt) > 200 && g(lt) < 30 && g(rt) > 200 && r(rt) < 30 && b(lb) > 200 && r(lb) < 30 && r(rb) > 100 && g(rb) > 100 && b(rb) > 100, hex(lt) + " " + hex(rt) + " " + hex(lb) + " " + hex(rb)); }
+  rt_light3d(1, 0, 1, "b"); rt_clear_all("b"); rt_box3d(0, 0, -3, 12, 12, 0.1, 0xFFFFFFFF, "b"); rt_model3d_rad("skin.obj", 3, 0, -1.5, 2, 0, 0, 0, 0xFFFFFFFF, "b"); a = shot();
+  { const double z = -2.95, m = 1.45; const auto dark = at(a, sx(2.5 - m, -0.5, z), sy(2.5 - m, -0.5, z)), lit = at(a, sx(3.5 - m, -0.5, z), sy(3.5 - m, -0.5, z)); ok("すけた所は、影も落とさない", r(lit) > r(dark) + 60, hex(dark) + " " + hex(lit)); }
+  rt_clear_all("b"); rt_model3d_rad("skin.obj", 0, 0, 0, 2, 0, 0, 0, 0xFFFFFF80, "b"); rt_ball3d(2, 0, 0, 0.5, 0x0000FF80, "b"); a = shot(); { const auto p = at(a, sx(-0.5, 0.5, 0), sy(-0.5, 0.5, 0)), q = at(a, sx(2, 0, 0), sy(2, 0, 0)); ok("半透明でも絵が出て、ほかの形は絵なし", (p & 255) > 100 && (p & 255) < 160 && r(p) > 90 && g(p) < 30 && b(q) > 60 && r(q) < 40, hex(p) + " " + hex(q)); }
+  rt_clear_all("b"); rt_model3d("lost.obj", 0, 0, 0, 2, 0, "b"); a = shot(); { const auto p = at(a, 320, 240); ok("絵のファイルがなければ、色だけでかく", g(p) > 100 && r(p) < 30, hex(p)); }
+  rt_camera3d(0, 6, 10, 0, 0, 0, "b"); rt_window_size(300, 200, "b"); rt_clear_all("b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF0000FF, "b"); a = shot(); ok("画面の大きさを変えたあと", a.size() == 60000 && r(at(a, 150, 100)) > 90 && at(a, 3, 3) == 0);
   rt_stage_shutdown(); rt_box3d(0, 0, 0, 1, 1, 1, 0xFF0000FF, "b"); ok("窓を閉じたあとに置いても落ちない", true);
 }`;
 const dir = mkdtempSync(join(tmpdir(), "clatch-3d-")), src = join(dir, "t.cpp"), exe = join(dir, "t.exe"), runtime = fileURLToPath(new URL("../runtime", import.meta.url));
@@ -61,13 +75,17 @@ writeFileSync(src, cpp);
 writeFileSync(join(dir, "cube.obj"), "# 箱\r\nmtllib cube.mtl\r\nv -.5 -.5 -.5\r\nv .5 -.5 -.5\r\nv .5 .5 -.5\r\nv -.5 .5 -.5\r\nv -.5 -.5 .5\r\nv .5 -.5 .5\r\nv .5 .5 .5\r\nv -.5 .5 .5\r\nvn 0 0 -1\r\nvn -1 0 0\r\nvn 0 -1 0\r\nusemtl a\r\nf 1//2 4//2 8//2 5//2\r\nf 2 3 7 6\r\nf 1/1/3 5/1/3 6/1/3 2/1/3\r\nf 4 8 7 3\r\nf 1//1 2//1 3//1 4//1\r\nf 5/1 6/1 7/1 8/1\r\n");
 writeFileSync(join(dir, "cube.mtl"), `newmtl a\nKd 1 ${128 / 255} ${64 / 255}\n`);
 mkdirSync(join(dir, "sub"));
+const quad = "v -.5 -.5 0\nv .5 -.5 0\nv .5 .5 0\nv -.5 .5 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl m\nf 1/1 2/2 3/3 4/4\n";
+writeFileSync(join(dir, "skin.obj"), `mtllib skin.mtl\n${quad}`); writeFileSync(join(dir, "skin.mtl"), "newmtl m\nKd 0.1 0.1 0.1\nmap_Kd C:\\nai\\絵 1.png\n"); // 前の PC の場所が書いてあっても、同じフォルダから探す
+writeFileSync(join(dir, "絵 1.png"), makePng({ w: 2, h: 2, colorType: 6, depth: 8, samples: [[255, 0, 0, 255, 0, 255, 0, 255], [0, 0, 255, 255, 9, 9, 9, 0]] }));
+writeFileSync(join(dir, "lost.obj"), `mtllib lost.mtl\n${quad}`); writeFileSync(join(dir, "lost.mtl"), "newmtl m\nKd 0 1 0\nmap_Kd -s 1 1 nai.jpg\n");
 writeFileSync(join(dir, "sub", "tri.obj"), "v -1 -1 0 1 0 0\nv 1 -1 0 0 1 0\nv 0 1 0 1 1 1\nvn 0 0 1\nf -3//1 -2//1 -1//1");
 let bad = 1;
 try {
-  execFileSync("g++", ["-std=c++20", "-O1", "-DRT_SDL3", "-I", runtime, "-o", exe, src, "-lSDL3", ...(process.platform === "win32" ? [] : ["-pthread"])], { stdio: ["ignore", "ignore", "inherit"] });
-  const lines = execFileSync(exe, { cwd: dir, encoding: "utf8" }).trim().split(/\r?\n/), ng = lines.filter((l) => !l.startsWith("OK"));
+  execFileSync("g++", ["-std=c++20", "-O1", "-DRT_SDL3", "-DRT_MODELS", "-I", runtime, "-o", exe, src, "-lSDL3", ...(process.platform === "win32" ? [] : ["-pthread"])], { stdio: ["ignore", "ignore", "inherit"] });
+  const lines = [[], ["first"]].flatMap((a) => execFileSync(exe, a, { cwd: dir, encoding: "utf8" }).trim().split(/\r?\n/)), ng = lines.filter((l) => !l.startsWith("OK"));
   ng.forEach((l) => console.log(l));
-  bad = ng.length || lines.length !== 26 ? 1 : 0;
+  bad = ng.length || lines.length !== 31 ? 1 : 0;
   console.log(bad ? `${ng.length} / ${lines.length} 件が不合格` : `${lines.length} / ${lines.length} 件合格`);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 process.exit(bad);

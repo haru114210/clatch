@@ -33,7 +33,7 @@ To start it from a terminal instead:
 - **Find mistakes:** errors are checked as you change blocks and shown on the block that needs fixing. Runtime errors, such as an index out of range, point to the block too.
 - **Watch variables:** current values are shown while the program runs. Pause with F8, step one block with F10 or one frame with F11, and set a breakpoint with F9.
 - **C++ features:** structs and classes, inheritance, templates, concepts, pointers, references, move semantics, lambdas, and the standard containers. You can also type C++ directly in a block.
-- **Graphics:** 2D shapes, text and images, plus 3D boxes, balls, cylinders, triangles and `.obj` models with depth and shadows (OpenGL 3.3).
+- **Graphics:** 2D shapes, text and images, plus 3D boxes, balls, cylinders, triangles and `.obj` models (with PNG textures) with depth and shadows (OpenGL 3.3).
 - **Costumes and sounds:** draw images with pixel, shape and CSS layers, and trim or change sounds inside the editor.
 - **Parallel work:** `CPU for` splits a loop across CPU cores. `GPU for` runs it as an OpenGL 4.3 compute shader. It is off by default: turn it on in the editor settings, or for one project in its screen settings.
 - **Share a game:** export a folder or a zip, or a single exe on Windows. Players don't need CLatch, g++ or SDL3. A game runs on the system it was exported on (on Linux, the same version or newer).
