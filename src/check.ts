@@ -205,27 +205,30 @@ export function check(prog: Program): CheckResult {
   const cmpStruct = (op: "<" | "==") => (t: Type) => !!findOperator(op, [t, t]) || !!findOperator("<=>", [t, t]);
   // 自分で定義した演算子を探す。sym は "+" や "[]"、ts は左から順の型
   // es は元の式。変数かどうかで選ぶもの (&、&&、T&&) のために使う
+  const canOwn = (t: Type) => ["struct", "enum", "list", "array", "dict", "set", "queue", "pair", "tuple", "opt", "string"].includes(t.k) && !(t.k === "array" && t.c); // operator を作れる型 (C++ のクラスと enum)
   const findOperator = (sym: string, ts: Type[], es?: Expr[]): FuncDef | undefined => {
-    if (!sym || !ts.some((t) => t.k === "struct" || t.k === "enum")) return undefined;
+    if (!sym || !ts.some(canOwn)) return undefined;
     let fs = prog.funcs.filter((f) => f.op === sym && !f.tparams && f.params.length === ts.length && f.params.every((p, i) => assignable(ts[i], bare(p.type))) && (!es || refOk(f, es[0])));
     if (es && fs.some((f) => f.refq === "&&")) fs = fs.filter((f) => f.refq === "&&");
     return fs.find((f) => f.params.every((p, i) => typeEq(ts[i], bare(p.type)))) ?? templateOp(sym, ts, es) ?? fs[0];
   };
+  const ownOps = new Set(prog.funcs.map((f) => f.op).filter(Boolean)); // 自分で作った演算子の記号
   // 型だけが分かっている値 (演算子があるか調べるとき)
   const fixedType = new WeakMap<Expr, Type>();
   const valueOf = (t: Type): Expr => { const e: Expr = { k: "deref", of: { k: "nullptr" } }; fixedType.set(e, t); return e; };
-  // template のメソッドとして作った演算子
-  function templateOp(sym: string, ts: Type[], es?: Expr[]): FuncDef | undefined {
-    const args = (es ?? ts.map(valueOf)).slice(1);
+  // template のメソッドか、template の関数として作った演算子
+  const templateOp = (sym: string, ts: Type[], es?: Expr[]): FuncDef | undefined => templateOpOf(true, sym, ts, es) ?? templateOpOf(false, sym, ts, es);
+  function templateOpOf(member: boolean, sym: string, ts: Type[], es?: Expr[]): FuncDef | undefined {
+    const skip = member ? 1 : 0, args = (es ?? ts.map(valueOf)).slice(skip);
     const fs = prog.funcs.filter((f) => {
-      if (f.op !== sym || !f.tparams || !isMethod(f) || !(ts[0].k === "struct" && isSubclass(ts[0].id, f.owner!)) || (es && !refOk(f, es[0]))) return false;
-      const ps = f.params.slice(1), pk = ps.at(-1)?.type.k === "packT";
+      if (f.op !== sym || !f.tparams || isMethod(f) !== member || (member && !(ts[0].k === "struct" && isSubclass(ts[0].id, f.owner!))) || (es && !refOk(f, es[0]))) return false;
+      const ps = f.params.slice(skip), pk = ps.at(-1)?.type.k === "packT";
       if (pk ? args.length < ps.length - 1 : args.length !== ps.length) return false;
       let ok = false;
-      trial(() => { const raw = rawTemplates.get(f.id) ?? f, b = bindOf(raw, args); ok = !!b && !unmet(raw, b) && ps.every((p, i) => p.type.k === "packT" || hasTparam(p.type) || assignable(ts[i + 1], bare(p.type))); });
+      trial(() => { const raw = rawTemplates.get(f.id) ?? f, b = bindOf(raw, args); ok = !!b && !unmet(raw, b) && ps.every((p, i) => p.type.k === "packT" || hasTparam(p.type) || assignable(ts[i + skip], bare(p.type))); });
       return ok;
     });
-    const f = pickOverload(fs, args, 1);
+    const f = pickOverload(fs, args, skip);
     return (f && instantiate(f, args, es?.[0]?.bid)) || undefined;
   }
   // ( ) の後ろに & や && の付いたメソッドを、e から呼べるか
@@ -1754,6 +1757,7 @@ export function check(prog: Program): CheckResult {
           if (!isLvalue(e.args[1]) && ts[1]!.k !== "raw") err(">> の右には変数を書いてください", e.bid);
           else if (isConstPlace(e.args[1])) err("const の変数には読み込めません", e.bid);
         }
+        if (ownOps.has(OP_SYM[e.op]) && ts.some((t) => canOwn(t!) && t!.k !== "struct")) e.own = !!findOperator(OP_SYM[e.op], ts as Type[], e.args);
         return opType(e.op, ts as Type[], e.bid, e.args);
       }
       case "call": {
@@ -1869,6 +1873,7 @@ export function check(prog: Program): CheckResult {
       case "asg": {
         const s: Stmt = { k: "assign", target: e.target, value: e.value, op: e.op, bid: e.bid };
         st(s);
+        e.own = (s as { own?: boolean }).own;
         return e.target.ty ?? null;
       }
       case "tget": {
@@ -2329,9 +2334,10 @@ export function check(prog: Program): CheckResult {
         if (s.value.k === "nullptr") {
           if (!tt || tt.k !== "ptr" || tt.smart === "weak") err(`nullptr はポインタ型にしか代入できません${tt?.k === "ptr" ? ` (weak_ptr は .reset() で空にします)` : ""}`, s.bid);
         } else if (tt && vt) {
-          if (s.op && tt.k === "struct") {
+          if (s.op && canOwn(tt)) {
             const own = findOperator(`${OP_SYM[s.op]}=`, [tt, vt], [s.target, s.value]);
-            if (own) { if (!isMethod(own) && own.params[0].type.k !== "ref") err(`operator ${own.op} の左の引数は & (参照) にしてください`, own.bid); break; }
+            if (own && (tt.k !== "string" || typeEq(bare(own.params[1].type), vt))) { // string には、もとからの += がある
+              s.own = true; if (!isMethod(own) && own.params[0].type.k !== "ref") err(`operator ${own.op} の左の引数は & (参照) にしてください`, own.bid); break; }
           }
           if (s.post && findOperator(s.op === "add" ? "++" : "--", [tt, T.int])) break;
           delete s.post;
@@ -2814,7 +2820,7 @@ export function check(prog: Program): CheckResult {
       if (found && found.refq !== f.refq) err(`親クラスの「${m}」と、( ) の後ろの & が合っていません`, f.bid);
       if (found && !!(found.params[0].type as { const?: boolean }).const !== !!(f.params[0].type as { const?: boolean }).const) err(`親クラスの「${m}」と、const が合っていません`, f.bid);
     }
-    if (f.op && !f.params.some((p) => bare(p.type).k === "struct" || bare(p.type).k === "enum")) err("operator の引数には、自分で作った型 (構造体・クラス) が1つ以上必要です", f.bid);
+    if (f.op && !f.params.some((p) => canOwn(bare(p.type)))) err("operator の引数には、自分で作った型 (構造体・クラス) か、vector や string などの型が1つ以上必要です", f.bid);
     if (isCtor || isDtor || f.op || f.conv) withNoWait(label, () => block(f.body, false));
     else { noWait = null; block(f.body, false); }
     checkGotos(f.body);

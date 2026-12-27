@@ -826,5 +826,63 @@ T("比べて: 親が template のときの Sh<int>::area()", "8", (b, t, m) => {
   t(b("class_extends", { name: "Sq", base: "Sh<int>" }, [b("class_public", {}, [Ct(b, "Sq", "int a", "Sh<int>(a)"), b("override_const_def", { ret: "int", name: "area", params: "" }, [C(b, "return Sh<int>::area() * 4;")])])]));
   m(C(b, "Sq s(2); cout << s.area() << endl;"));
 });
+// ---- template の、クラスの外の演算子 ----
+const O = (b: any, tparam: string, ret: string, op: string, params: string, ...body: any[]) => b("template_operator_def", { tparam, ret, op, params }, body);
+const box = (b: any, ...more: any[]) => b("template_class", { tparam: "T", name: "Box" }, [pub(b, D(b, "T", "v"), Ct(b, "Box", "T x", "v(x)")), ...more]);
+T("外演算子: cout <<", "[5]/[あ][2.5]", (b, t, m) => {
+  t(box(b)); t(O(b, "typename T", "ostream&", "<<", "ostream& os, const Box<T>& b", R(b, 'os << "[" << b.v << "]"')));
+  m(C(b, 'Box<int> a(5); Box<string> s("あ"); Box<double> d(2.5); cout << a << endl; cout << s << d << endl;'));
+}, ["template <typename T> std::ostream& operator<<(std::ostream& os, const Box<T>& b)"]);
+T("外演算子: 計算と比べるもの", "7 ab 1 0 1 -3 12", (b, t, m) => {
+  t(box(b));
+  t(O(b, "typename T", "Box<T>", "+", "const Box<T>& a, const Box<T>& b", R(b, "Box<T>(a.v + b.v)"))); t(O(b, "typename T", "bool", "==", "const Box<T>& a, const Box<T>& b", R(b, "a.v == b.v")));
+  t(O(b, "typename T", "bool", "<", "const Box<T>& a, const Box<T>& b", R(b, "a.v < b.v"))); t(O(b, "typename T", "Box<T>", "-", "const Box<T>& a", R(b, "Box<T>(-a.v)"))); t(O(b, "typename T", "Box<T>", "*", "T k, const Box<T>& a", R(b, "Box<T>(k * a.v)")));
+  m(C(b, 'Box<int> a(3), c(4); Box<string> s("a"), u("b"); cout << (a + c).v << " " << (s + u).v << " " << (a == a) << " " << (a == c) << " " << (a < c) << " " << (-a).v << " " << (3 * c).v << endl;'));
+});
+T("外演算子: += と sort", "6 1 2 3", (b, t, m) => {
+  t(box(b)); t(O(b, "typename T", "Box<T>&", "+=", "Box<T>& a, const Box<T>& b", C(b, "a.v += b.v;"), R(b, "a"))); t(O(b, "typename T", "bool", "<", "const Box<T>& a, const Box<T>& b", R(b, "a.v < b.v")));
+  m(C(b, "Box<int> a(2); a += Box<int>(4); cout << a.v; vector<Box<int>> l{Box<int>(3), Box<int>(1), Box<int>(2)}; sort(l.begin(), l.end()); for (const auto& x : l) cout << \" \" << x.v; cout << endl;"));
+});
+T("外演算子: 型が 2 つ・整数・private と friend", "(1, x) 6 <9>", (b, t, m) => {
+  t(b("template_class", { tparam: "A, typename B", name: "Two" }, [pub(b, D(b, "A", "a"), D(b, "B", "b"), Ct(b, "Two", "A a, B b", "a(a), b(b)"))]));
+  t(O(b, "typename A, typename B", "ostream&", "<<", "ostream& os, const Two<A, B>& p", R(b, 'os << "(" << p.a << ", " << p.b << ")"')));
+  t(b("template_class", { tparam: "T, int N", name: "Arr" }, [pub(b, D(b, "T", "d", "0"))])); t(O(b, "typename T, int N", "int", "*", "const Arr<T, N>& a, int k", R(b, "N * k")));
+  t(b("template_class", { tparam: "T", name: "Sec" }, [b("friend_decl", { name: "operator <<" }), pri(b, D(b, "T", "v")), pub(b, Ct(b, "Sec", "T x", "v(x)"))])); t(O(b, "typename T", "ostream&", "<<", "ostream& os, const Sec<T>& s", R(b, 'os << "<" << s.v << ">"')));
+  m(C(b, 'Two<int, string> p(1, "x"); Arr<int, 3> r; Sec<int> s(9); cout << p << " " << r * 2 << " " << s << endl;'));
+});
+T("外演算子: 条件・型で変わる中身・リスト", "整数 1 / 文字 a / 1 2 3", (b, t, m) => {
+  t(box(b)); t(O(b, "typename T", "ostream&", "<<", "ostream& os, const Box<T>& b", b("if_constexpr", { cond: "is_same_v<T, int>" }, [C(b, 'os << "整数 ";')]), b("if_constexpr", { cond: "!is_same_v<T, int>" }, [C(b, 'os << "文字 ";')]), R(b, "os << b.v")));
+  t(O(b, "typename T", "ostream&", "<<", "ostream& os, const vector<T>& l", C(b, 'for (size_t i = 0; i < l.size(); i++) { if (i) os << " "; os << l[i]; }'), R(b, "os")));
+  m(C(b, 'vector<int> l{1, 2, 3}; cout << Box<int>(1) << " / " << Box<string>("a") << " / " << l << endl;'));
+});
+T("外演算子: ふつうの演算子のほうを先に使う", "int だけ/何でも", (b, t, m) => {
+  t(box(b)); t(O(b, "typename T", "string", "+", "const Box<T>& a, int k", R(b, '"何でも"'))); t(b("operator_def", { ret: "string", op: "+", params: "const Box<int>& a, int k" }, [R(b, '"int だけ"')]));
+  m(C(b, "cout << Box<int>(1) + 1 << endl << Box<double>(1) + 1 << endl;"));
+});
+T("外演算子: 使っていない", "1", (b, t, m) => { t(box(b)); t(O(b, "typename T", "ostream&", "<<", "ostream& os, const Box<T>& b", R(b, "os << b.v"))); m(P(b, "1")); });
+T("外演算子: リストや文字列に作ったもの", "1 2 3/ababab/4 6/<1:あ>", (b, t, m) => {
+  t(b("operator_def", { ret: "ostream&", op: "<<", params: "ostream& os, const vector<int>& l" }, [C(b, 'for (size_t i = 0; i < l.size(); i++) { if (i) os << " "; os << l[i]; }'), R(b, "os")]));
+  t(b("operator_def", { ret: "string", op: "*", params: "const string& s, int n" }, [C(b, "string r; for (int i = 0; i < n; i++) r += s;"), R(b, "r")]));
+  t(b("operator_def", { ret: "vector<int>", op: "+", params: "const vector<int>& a, const vector<int>& c" }, [C(b, "vector<int> r = a; for (size_t i = 0; i < r.size(); i++) r[i] += c[i];"), R(b, "r")]));
+  t(O(b, "typename A, typename B", "ostream&", "<<", "ostream& os, const pair<A, B>& p", R(b, 'os << "<" << p.first << ":" << p.second << ">"')));
+  m(C(b, 'vector<int> l{1, 2, 3}; cout << l << endl; string s = "ab"; cout << s * 3 << endl; cout << vector<int>{1, 2} + vector<int>{3, 4} << endl; cout << pair<int, string>(1, "あ") << endl;'));
+});
+T("外演算子: enum・リストの += と >>", "赤 [5, 6] 1:5 1:6 /7", (b, t, m) => {
+  t(b("enum_def", { name: "Color", members: "Red, Blue" }));
+  t(b("operator_def", { ret: "ostream&", op: "<<", params: "ostream& os, Color c" }, [R(b, 'os << (c == Color::Red ? "赤" : "青")')]));
+  t(b("operator_def", { ret: "vector<int>&", op: "+=", params: "vector<int>& a, int k" }, [C(b, "a.push_back(k);"), R(b, "a")]));
+  t(O(b, "typename T", "istream&", ">>", "istream& is, vector<T>& l", C(b, "T x; is >> x; l.push_back(x);"), R(b, "is")));
+  m(C(b, 'Color c = Color::Red; vector<int> v; v += 5; v += 6; cout << c << " " << v << " "; for (int x : v) cout << 1 << ":" << x << " "; cout << endl; stringstream ss("7"); vector<int> w; ss >> w; cout << w[0] << endl;'));
+});
+T("外演算子: += を作った型と、+ だけの型", "3 7 5 65", (b, t, m) => {
+  for (const n of ["A", "B"]) t(b("struct_def", { name: n }, [D(b, "int", "x", "0")]));
+  t(b("operator_def", { ret: "A&", op: "+=", params: "A& a, const A& c" }, [C(b, "a.x += c.x;"), R(b, "a")])); t(b("operator_def", { ret: "B", op: "+", params: "const B& a, const B& c" }, [R(b, "B{a.x + c.x}")]));
+  t(box(b)); t(O(b, "typename T", "Box<T>", "+", "const Box<T>& a, const Box<T>& c", R(b, "Box<T>(a.v + c.v)")));
+  m(C(b, "A a{1}; a += A{2}; B c{3}; c += B{4}; Box<int> d(2); d += Box<int>(3); A e{1}, f{1}; e += (f += A{4}); cout << a.x << \" \" << c.x << \" \" << d.v << \" \" << e.x << f.x << endl;"));
+});
+E("外演算子: 型が合わない", "", (b, t, m) => { t(box(b)); t(O(b, "typename T", "Box<T>", "+", "const Box<T>& a, const Box<T>& b", R(b, "Box<T>(a.v + b.v)"))); m(C(b, "Box<int> a(1); Box<double> c(2); cout << (a + c).v << endl;")); });
+E("外演算子: 中身の間違い", "T = ", (b, t, m) => { t(box(b)); t(O(b, "typename T", "Box<T>", "+", "const Box<T>& a, const Box<T>& b", R(b, "Box<T>(a.v * b.v)"))); m(C(b, 'Box<string> a("1"); cout << (a + a).v << endl;')); });
+E("外演算子: [] はクラスの中", "クラスの中に", (b, t, m) => { t(box(b)); t(O(b, "typename T", "T", "[]", "Box<T>& b, int i", R(b, "b.v"))); m(P(b, "1")); });
+E("外演算子: 引数の数", "「左, 右」の2つ", (b, t, m) => { t(box(b)); t(O(b, "typename T", "T", "/", "Box<T>& b", R(b, "b.v"))); m(P(b, "1")); });
 console.log(`${good}/${n} 成功`);
 process.exit(good === n ? 0 : 1);

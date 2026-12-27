@@ -440,7 +440,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
         return `${e.how ?? "static"}_cast<${cppType(e.type)}>(${e.how ? ex(e.of) : conv(e.of, e.type)})`;
       case "ctorx": if (!e.args.length && e.type.k === "ptr" && !e.type.smart) return `static_cast<${cppType(e.type)}>(nullptr)`; return e.args.length ? `${cppType(e.type)}(${makeArgs(e.type, e.args)})` : `${cppType(e.type)}{}`;
       case "lam": return lambdaText(e);
-      case "asg": return `(${assignExpr({ k: "assign", target: e.target, value: e.value, op: e.op, bid: e.bid })})`;
+      case "asg": return `(${assignExpr({ k: "assign", target: e.target, value: e.value, op: e.op, own: e.own, bid: e.bid })})`;
       case "tget": return `std::get<${e.i}>(${ex(e.of)})`;
       case "rawx": return `${e.name}${e.targs ? `<${typeList(e.targs)}>` : ""}${e.args ? `(${e.args.map((a) => (/printf$|^std::(system|atoi|atof|strlen|strcmp|puts)$/.test(e.name) && a.ty?.k === "string" && a.k !== "lit" ? `${px(a)}.c_str()` : rawArg(a))).join(", ")})` : ""}`;
       case "sizeof": return `static_cast<int>(sizeof(${cppType(e.type)}))`;
@@ -724,7 +724,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       case "bitOr": return `(${ex(a[0])} | ${ex(a[1])})`;
       case "bitXor": return `(${ex(a[0])} ^ ${ex(a[1])})`;
       case "bitNot": return `(~${px(a[0])})`;
-      case "shl": if (streamy(a[0])) return `${ex(a[0])} << ${loose(a[1]) ? px(a[1]) : shown(a[1])}`; return `(${ex(a[0])} << ${ex(a[1])})`;
+      case "shl": if (streamy(a[0])) return `${ex(a[0])} << ${loose(a[1]) ? px(a[1]) : e.own ? ex(a[1]) : shown(a[1])}`; return `(${ex(a[0])} << ${ex(a[1])})`;
       case "shr": if (streamy(a[0])) return `${ex(a[0])} >> ${loose(a[1]) ? px(a[1]) : ex(a[1])}`; return `(${ex(a[0])} >> ${ex(a[1])})`;
       case "len": return `static_cast<int>(std::size(${ex(a[0])}))`;
     }
@@ -977,8 +977,8 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
   function visits(x: unknown): boolean {
     let yes = false;
     nodes(x, (o) => {
-      if (["call", "callStmt", "callv", "rawx", "structInit", "make", "delete", "lam", "throw"].includes(o.k) || (o.k === "decl" && o.type.k === "struct") || (o.k === "op" && o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k)))
-        || (o.k === "generic" && !calm([o], true)) || ((o.k === "builtin" || o.k === "builtinStmt") && !SAFE.has(o.name)) || (["assign", "asg"].includes(o.k) && ty((o as Stmt & { k: "assign" }).target).k === "struct")) yes = true;
+      if (["call", "callStmt", "callv", "rawx", "structInit", "make", "delete", "lam", "throw"].includes(o.k) || (o.k === "decl" && o.type.k === "struct") || (o.k === "op" && (o.own || o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k))))
+        || (o.k === "generic" && !calm([o], true)) || ((o.k === "builtin" || o.k === "builtinStmt") && !SAFE.has(o.name)) || (["assign", "asg"].includes(o.k) && (!!(o as Stmt & { k: "assign" }).own || ty((o as Stmt & { k: "assign" }).target).k === "struct"))) yes = true;
     });
     return yes;
   }
@@ -1049,7 +1049,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       if (["append", "erase", "clear", "resize"].includes(o.k)) grow((o as Stmt & { k: "clear" }).list);
       if (o.k === "cm" && [methodsOf(ty(o.of))?.[o.name]].flat()[o.mi ?? 0]?.mut) grow(o.of);
       if (["call", "callStmt", "callv", "fnref", "rawx", "make", "delete", "lam", "lambda", "addr", "bind"].includes(o.k) || (o.k === "structInit" && o.ctor) || (o.k === "decl" && (o.type.k === "ref" || !!o.ctorArgs?.length)) || (o.k === "forEach" && !!o.mode) || o.k === "forEachKV"
-        || (o.k === "generic" && (o.it || !!GENERICS[o.name]?.mut)) || ((o.k === "builtin" || o.k === "builtinStmt") && !!BUILTINS[o.name]?.params.some((p) => p.k === "ref")) || (o.k === "op" && o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k)))) far = true;
+        || (o.k === "generic" && (o.it || !!GENERICS[o.name]?.mut)) || ((o.k === "builtin" || o.k === "builtinStmt") && !!BUILTINS[o.name]?.params.some((p) => p.k === "ref")) || (o.k === "op" && (o.own || o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k))))) far = true;
     });
     if (!far) for (const [id, v] of lists) {
       const mine = ownVars().has(id), name = names.get(`v:${id}`);
@@ -1145,6 +1145,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
   function assignExpr(s: Stmt & { k: "assign" }): string {
     const tt = ty(s.target);
     if (tt.k === "raw") return `${ex(s.target)} ${s.incdec ? (s.op === "add" ? "++" : "--") : `${s.op ? { add: "+", sub: "-", mul: "*", div: "/", mod: "%", bitAnd: "&", bitOr: "|", bitXor: "^", shl: "<<", shr: ">>" }[s.op] ?? "" : ""}= ${rawArg(s.value)}`}`;
+    if (s.own && tt.k !== "struct") return `${ex(s.target)} ${{ add: "+", sub: "-", mul: "*", div: "/", idiv: "/", mod: "%", bitAnd: "&", bitOr: "|", bitXor: "^", shl: "<<", shr: ">>" }[s.op!]}= ${ex(s.value)}`;
     const more = rapid ? joined(s) : undefined;
     if (more) return more.reduce((t, x, i) => `${i ? `(${t})` : t} += ${plainText(x) ? cstr((x as Expr & { k: "lit" }).value as string) : ex(x)}`, ex(s.target));
     if (tt.k === "string" && (!s.op || s.op === "add") && plainText(s.value)) return `${ex(s.target)} ${s.op ? "+=" : "="} ${cstr((s.value as Expr & { k: "lit" }).value as string)}`;
@@ -1159,7 +1160,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     if (s.incdec && tt.k === "struct" && !s.post) return `${s.op === "add" ? "++" : "--"}${ex(s.target)}`;
     if (s.incdec) return `${ex(s.target)}${s.op === "add" ? "++" : "--"}`;
     // operator+= を作っていない構造体の += は、+ と = に分ける
-    if (tt.k === "struct" && !prog.funcs.some((f) => f.op === symbol)) return `${ex(s.target)} = ${ex(s.target)} ${symbol.slice(0, -1)} ${ex(s.value)}`;
+    if (tt.k === "struct" && !s.own && symbol) return `${ex(s.target)} = ${ex(s.target)} ${symbol.slice(0, -1)} ${ex(s.value)}`;
     if (!symbol) throw new Error(`内部エラー: 未対応の複合代入 ${s.op}`);
     return `${ex(s.target)} ${symbol} ${conv(s.value, tt)}`;
   }
@@ -1223,7 +1224,8 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
         case "rawCpp": case "rawCppExpr": case "callv": case "lam": case "lambda": case "goto": return true;
         case "waitFrame": if (!local) return true; break;
         case "append": case "erase": case "clear": case "resize": if (it(o.list)) return true; break;
-        case "assign": case "asg": if (it(o.target) || (!local && ty(o.target).k === "struct")) return true; break;
+        case "assign": case "asg": if (it(o.target) || (!local && (o.own || ty(o.target).k === "struct"))) return true; break;
+        case "op": if (o.own && (!local || o.args.some((a) => it(a)))) return true; break;
         case "addr": if (it(o.of)) return true; break;
         case "cm": if (it(o.of) && [methodsOf(ty(o.of))?.[o.name]].flat()[o.mi ?? 0]?.mut && o.name !== "fill") return true; if (o.args.some(it) && o.name === "swap") return true; break;
         case "generic": case "rawx": if (o.args?.some((a) => it(a)) && (o.k === "rawx" || !!GENERICS[o.name]?.mut || o.name === "move")) return true; break;
@@ -1826,6 +1828,16 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       const f = funcs.get(fid);
       if (!f) { out.push(`  friend class ${need(`s:${fid}`)};`); continue; }
       pushScope();
+      if (f.tparams) { // クラスの T と同じ名前は使えないので、別の名前にする
+        const raw = f.raw ?? f, own = new Map(f.tparams.map((t) => [t.id, `${t.nm}_`])), as = <X>(x: X): X => x === undefined ? x : JSON.parse(JSON.stringify(x), (_k, v) => (v && typeof v === "object" && own.has(v.id) && v.nm ? { ...v, nm: own.get(v.id) } : v));
+        const ps = as(f.tparams), fresh = ps.filter((t) => !activeT.has(t.nm));
+        fresh.forEach((t) => activeT.add(t.nm));
+        const g = { ...f, params: as(raw.params), ret: as(raw.ret) };
+        out.push(`  ${tparamText(ps, as(f.req))} friend ${retType(g)} ${f.ns ? `${nsOf(f.ns)}::` : ""}${plain.get(`f:${f.id}`)}(${params(g)})${tail(f)};`);
+        fresh.forEach((t) => activeT.delete(t.nm));
+        popScope();
+        continue;
+      }
       out.push(`  friend ${retType(f)} ${f.ns ? `${nsOf(f.ns)}::` : ""}${plain.get(`f:${f.id}`)}(${params(f)})${tail(f)};`);
       popScope();
     }
@@ -1917,7 +1929,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       out.push(`${inNs(f.ns, `${head} ${proto}`)}${end}`);
     }
     for (const i of special) {
-      const x = is[i].f, targs = `<${is[i].args.map(targ).filter(Boolean).join(", ")}>`;
+      const x = is[i].f, targs = x.op ? "" : `<${is[i].args.map(targ).filter(Boolean).join(", ")}>`;
       out.push(inNs(f.ns, `template <> ${protoText(x, targs)}`));
       lateFuncs.push({ done: x.done ?? 0, lines: capture(() => funcDef(x, "template <>", targs)) });
     }

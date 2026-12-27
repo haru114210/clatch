@@ -273,7 +273,7 @@ function typeNames(ws: Workspace, f?: Blk): Map<string, string> {
     const b = s.blocks[0];
     if (b && (CLASS_DEFS.includes(b.def) || b.def === "enum_def" || b.def === "using_def")) { const n = litText(b, "name").trim(); if (n) { m.set(n, b.id); eachInner(b, n, (x, k) => m.set(k, x.id)); } }
   }
-  if (f && [...TEMPLATE_FUNCS, ...TEMPLATE_METHODS].includes(f.def)) for (const t of tparamText(f).split(",")) m.set(/[\p{L}\p{N}_]*$/u.exec(t.trim())![0], f.id);
+  if (f && [...TEMPLATE_FUNCS, ...TEMPLATE_METHODS, "template_operator_def"].includes(f.def)) for (const t of tparamText(f).split(",")) m.set(/[\p{L}\p{N}_]*$/u.exec(t.trim())![0], f.id);
   m.set("auto", "auto");
   return m;
 }

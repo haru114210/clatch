@@ -448,6 +448,7 @@ add("method_value", "reporter", "$v:obj . $n:name ( $v:args )", "オブジェク
 section("class", "演算子を作る");
 add("operator_def", "hat", "$n:ret operator $n:op ( $n:params ) {", "自分で作った型で + や == を使えるようにします。引数は「左, 右」の 2 つです。cout << で出せるようにするには、「ostream& operator << ( ostream& os, const Vec2& v )」にします。クラスの中のメソッドの名前を operator+ にしても作れます。", { op: "+", params: "const Vec2& a, const Vec2& b", ret: "Vec2" }, [{}]);
 add("operator_noexcept_def", "hat", "$n:ret operator $n:op ( $n:params ) noexcept {", "「エラーを投げない」と約束する演算子を作ります。引数は「左, 右」の 2 つです。", { ret: "bool", op: "==", params: "const Vec2& a, const Vec2& b" }, [{}]);
+add("template_operator_def", "hat", "template < $n:tparam > $n:ret operator $n:op ( $n:params ) {", "template のクラスで使える演算子を作ります。Box<int> でも Box<string> でも cout << で出せるようにするには、このままの形で使います。左の欄には「typename T」のように書きます。引数は「左, 右」の 2 つです。", { tparam: "typename T", op: "<<", params: "ostream& os, const Box<T>& b", ret: "ostream&" }, [{}]);
 
 // ================ 描画 ================
 section("draw", "消す");

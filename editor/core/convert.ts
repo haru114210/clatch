@@ -119,7 +119,7 @@ const parseTParams = (text: string): TParam[] => splitTop(normalizeText(text)).m
   const m = /^\s*(?:(typename|class|int|size_t)(?![\p{L}\p{N}_])|([\p{L}_][\p{L}\p{N}_:]*\s*(?:<.*>)?)(?=\s*\.\.\.|\s+[\p{L}_]|(?<=>)\s*[\p{L}_]))?\s*(\.\.\.)?\s*(.*?)\s*$/su.exec(x)!;
   return { name: m[4], int: m[1] === "int" || m[1] === "size_t", pack: !!m[3], ...(m[2] ? { con: m[2].trim() } : {}) };
 });
-const tparamsOf = (b: Blk): TParam[] => ([...TEMPLATE_FUNCS, ...TEMPLATE_CLASSES, ...TEMPLATE_METHODS].includes(b.def) ? parseTParams(tparamSource(b)) : []);
+const tparamsOf = (b: Blk): TParam[] => ([...TEMPLATE_FUNCS, ...TEMPLATE_CLASSES, ...TEMPLATE_METHODS, "template_operator_def"].includes(b.def) ? parseTParams(tparamSource(b)) : []);
 
 export function convertWorkspace(source: Workspace, defs: Record<string, BlockDef>): Converted {
   syncCalls(source); // 呼び出しブロックの引数の数を、定義ブロックの今の状態に合わせる
@@ -1743,25 +1743,30 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
   for (const u of topsOf(...OPERATOR_DEFS)) {
     const op = litOf(u, "op").replace(/^operator\s*/, "").replace(/\s+/g, "");
     if (!OPERATORS.test(op)) { err(u.id, `演算子「${op}」は使えません (+ - * / % == != < <= > >= += -= *= /= [ ] ( ) などが使えます)`); continue; }
+    const tps = tparamsOf(u);
+    if (tps.length && ["[]", "()", "="].includes(op)) { err(u.id, `template の operator ${op} は、クラスの中に「template < > … operator ${op}」のメソッドとして作ってください`); continue; }
+    withTParams(u, tps, () => {
     const pr = parseParams(litOf(u, "params"), structs), ret = retOf(u, litOf(u, "ret"));
-    if (pr.error) { err(u.id, pr.error); continue; }
-    if (ret === undefined) continue;
+    if (pr.error) { err(u.id, pr.error); return; }
+    if (ret === undefined) return;
     const scope = newScope();
+    declareN(u, tps, scope);
     let ps: string[];
     const unary = ["!", "~", "++", "--"].includes(op) || (["-", "*"].includes(op) && pr.params.length === 1);
     if (["[]", "()", "="].includes(op)) { // C++ では、これらはクラスの中の関数でないといけない。左の引数を this にする
       const first = pr.params[0], m = /^c?ref<(.+)>$/.exec(first?.type ?? "");
-      if (!m) { err(u.id, `operator ${op} の1つ目の引数は「型& 名前」の形にしてください (例: Vec2& v, int i)`); continue; }
+      if (!m) { err(u.id, `operator ${op} の1つ目の引数は「型& 名前」の形にしてください (例: Vec2& v, int i)`); return; }
       const thisId = `${u.id}_this`;
       scope.declare(first.name, thisId);
       ps = [`this#${thisId}: ${first.type}`, ...paramList(u, pr.params.slice(1), scope)];
     } else {
-      if (!unary && pr.params.length !== 2) { err(u.id, `operator ${op} の引数は「左, 右」の2つを書いてください (例: const Vec2& a, const Vec2& b)`); continue; }
+      if (!unary && pr.params.length !== 2) { err(u.id, `operator ${op} の引数は「左, 右」の2つを書いてください (例: const Vec2& a, const Vec2& b)`); return; }
       ps = paramList(u, pr.params, scope);
     }
-    emit(`operator ${JSON.stringify(op)} ${u.def === "operator_noexcept_def" ? "noexcept " : ""}func op_${u.id}#${u.id}(${ps.join(", ")})${ret ? ` -> ${ret}` : ""} {`, u.id, 0);
+    emit(`${tparamText(u, tps)}operator ${JSON.stringify(op)} ${u.def === "operator_noexcept_def" ? "noexcept " : ""}func op_${u.id}#${u.id}(${ps.join(", ")})${ret ? ` -> ${ret}` : ""} {`, u.id, 0);
     body(u, "body0", 0, scope);
     emit("}", u.id, 0);
+    });
   }
 
   // ---- concept ----

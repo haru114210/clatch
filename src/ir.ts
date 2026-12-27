@@ -67,7 +67,7 @@ export type ExprBody =
   | { k: "field"; of: Expr; field: Id; at?: number } // at: 項目の名前の、IR の中の位置
   | { k: "index"; of: Expr; at: Expr; ro?: boolean } // vector/string は at()、map は [ ] (ro なら at())
   | { k: "structInit"; id: Id; fields: Expr[]; ctor?: boolean; br?: boolean } // ctor があれば「クラス名(値)」= コンストラクタの呼び出し。br は、元が { } だったもの
-  | { k: "op"; op: string; args: Expr[] } // OPS の固定セット
+  | { k: "op"; op: string; args: Expr[]; own?: boolean } // OPS の固定セット。own: vector や enum などに、自分で作った operator を使う
   | { k: "call"; fn: Id; args: Expr[]; targs?: Type[]; mtargs?: Type[]; at?: number; base?: Id } // base は 親クラス::関数() の親クラス。targs は f<int>(x) の < > の中。static のメソッドでは、targs がクラスの分、mtargs が関数の分
   | { k: "list"; elem: Type; items: Expr[] }
   | { k: "builtin"; name: string; args: Expr[] } // 組み込み関数 (builtins.ts)
@@ -82,7 +82,7 @@ export type ExprBody =
   | { k: "arr"; type: Type; items: Expr[] } // 「型{ 値, 値 }」(配列・set・map・pair など)
   | { k: "ctorx"; type: Type; args: Expr[] } // 「型(値, 値)」(vector<int>(3, 0) など)
   | { k: "lam"; capture: string; capInit?: CapInit[]; params: Param[]; ret?: Type; inferRet?: boolean; mut?: boolean; body: Stmt[] } // 無名ラムダ
-  | { k: "asg"; target: Expr; value: Expr; op?: string } // 値としての代入 (x = y = 1、while ((c = f()) != 0))
+  | { k: "asg"; target: Expr; value: Expr; op?: string; own?: boolean } // 値としての代入 (x = y = 1、while ((c = f()) != 0))
   | { k: "tget"; i: number; of: Expr } // std::get<i>(tuple)
   | { k: "rawx"; name: string; targs?: Type[]; args?: Expr[]; type?: Type } // 標準ライブラリの名前をそのまま使う (std::cout, std::rand() など)
   | { k: "make"; how: "new" | "unique" | "shared" | "arr"; type: Type; args: Expr[] } // arr は new T[n] // new T(...) / make_unique / make_shared
@@ -102,7 +102,7 @@ export interface SwitchCase {
 
 export type StmtBody =
   | { k: "decl"; id: Id; type: Type; init?: Expr; ctorArgs?: Expr[]; uninit?: boolean; const?: boolean; auto?: boolean; static?: boolean } // uninit は自動変数を未初期化にする / const は初期化必須・代入不可
-  | { k: "assign"; target: Expr; value: Expr; op?: string; incdec?: boolean; post?: boolean } // op があれば複合代入 (target op= value)
+  | { k: "assign"; target: Expr; value: Expr; op?: string; incdec?: boolean; post?: boolean; own?: boolean } // op があれば複合代入 (target op= value)。own: 自分で作った operator += などを使う
   | { k: "if"; cond: Expr; then: Stmt[]; else?: Stmt[]; ct?: number; gone?: "then" | "else" } // ct は if constexpr の番号。gone は、今の型では使わないので消したほう
   | { k: "switch"; value: Expr; cases: SwitchCase[] }
   | { k: "while"; cond: Expr; body: Stmt[] }

@@ -368,9 +368,11 @@ program("メソッドの template・noexcept", ({ b, main, p, top }) => {
   top(b("struct_def", { name: "Player" }, [b("decl", { type: "int", name: "hp", value: "0" }), b("ctor_tmpl_def", { inits: "hp(static_cast<int>(h))" }), b("method_tmpl_def", {}, [b("cpp_line", { line: "hp += static_cast<int>(x);" })]), b("method_tmpl_static_def", {}, [b("return", { value: "x * 2" })])]));
   top(b("func_noexcept_def", { name: "plus" }), b("return", { value: "a + b" }));
   top(b("template_noexcept_func", {}, [b("cpp_line", { line: "T t = a; a = b; b = t;" })]));
+  top(b("template_class", { tparam: "T", name: "Box" }, [b("class_public", {}, [b("decl_uninit", { type: "T", name: "v" })])]));
+  top(b("template_operator_def", {}, [b("return", { value: 'os << "[" << b.v << "]"' })]));
   top(b("operator_noexcept_def", { params: "const Player& a, const Player& b" }, [b("return", { value: "a.hp == b.hp" })]));
-  main(b("cpp_line", { line: "Player x(3.5); x.add(2.5); x.add<int>(1); int m = 1, n = 2; swapValues(m, n);" }), p("x.hp"), p("Player::twice(1.5)"), p("Player::twice<int>(4)"), p("plus(1, 2)"), p("m"), p("x == x ? 1 : 0"));
-}, "6\n3\n8\n3\n2\n1");
+  main(b("cpp_line", { line: "Player x(3.5); x.add(2.5); x.add<int>(1); int m = 1, n = 2; swapValues(m, n);" }), p("x.hp"), p("Player::twice(1.5)"), p("Player::twice<int>(4)"), p("plus(1, 2)"), p("m"), p("x == x ? 1 : 0"), b("cpp_line", { line: "Box<int> c; Box<string> s; c.v = 0; s.v = \"a\"; cout << c << s << endl;" }));
+}, "6\n3\n8\n3\n2\n1\n[0][a]");
 program("可変長 template・concept", ({ b, main, p, top, call }) => {
   top(b("template_pack_func", {}, [b("return", { value: b("fold") })]));
   top(b("template_func", { tparam: "T, typename... Rest", ret: "void", name: "show", params: "T first, Rest... rest" }, [p("first"), b("if_constexpr", {}, [b("cpp_line", { line: "show(rest...);" })]), b("else", {}, [p(b("pack_size", { name: "rest" }))])]));

@@ -144,6 +144,7 @@ zip でもらったときは、先に全部展開する。
 ### メソッドの template
 - クラスの中に `template < typename T > void add ( T x )` のブロックを置く。`static` 用とコンストラクタ用もある。`typename... Ts` や `int N`、`integral T` のような条件、( ) の後ろの `requires (条件)` も書ける。ふつうのメソッドのブロックで、引数を `auto x` にしてもよい
 - 呼ぶときは `p.add(1)`。型を書くなら `p.get<int>()`、static は `Player::twice<double>(1.5)`。名前を `operator <<` や `operator ()` にした演算子も作れる
+- クラスの外の演算子は、`template < typename T > ostream& operator << ( ostream& os, const Box<T>& b )` のブロックで作る。`vector<T>` や `pair<A, B>`、`string`、`enum` を受け取る演算子も作れる (ふつうの演算子のブロックでも)
 - virtual と override の関数は、C++ の決まりで template にできない
 
 ### 右辺値参照とムーブ
@@ -162,7 +163,7 @@ zip でもらったときは、先に全部展開する。
 `docs/` にある (日本語は `docs/index.html`、英語は `docs/en/`)。直すときは `home/page.html` と英語の訳 `home/en.mjs` を変えて、`node home/page.mjs` で作り直す。訳が足りないと、止まって知らせる。
 
 ### まだのもの
-- C++ では、自由な関数の演算子の template (`template <typename T> ostream& operator << (ostream& os, const Box<T>& o)`)、`template <typename T> operator T()`、template のコンストラクタの `explicit`、static や virtual の関数の `noexcept`、`noexcept(条件)`。「C++ { }」のブロックに書けば使える
+- C++ では、`template <typename T> operator T()`、template のコンストラクタの `explicit`、static や virtual の関数の `noexcept`、`noexcept(条件)`。「C++ { }」のブロックに書けば使える
 - codes の本格的なエディタ (Monaco)、マイクの録音
 
 ## 試作 (IR・テキスト表現・型検査・C++生成・ステージ)

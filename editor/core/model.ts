@@ -38,7 +38,7 @@ export const TEMPLATE_FUNCS = ["template_func", "template_pack_func", "template_
 export const TEMPLATE_METHODS = ["method_tmpl_def", "method_tmpl_static_def", "ctor_tmpl_def"];
 // ふつうの関数と、演算子のブロック
 export const FUNC_DEFS = ["func_def", "func_noexcept_def"];
-export const OPERATOR_DEFS = ["operator_def", "operator_noexcept_def"];
+export const OPERATOR_DEFS = ["operator_def", "operator_noexcept_def", "template_operator_def"];
 // namespace の中に置ける関数
 export const NS_FUNCS = ["method_def", "method_mods_def", "method_tmpl_def"];
 export const TEMPLATE_CLASSES = ["template_class", "template_pack_class", "template_con_class"];

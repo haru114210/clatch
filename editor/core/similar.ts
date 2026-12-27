@@ -27,7 +27,7 @@ const GROUP_IDS: Record<string, string> = {
   typeDecl: "class_def class_extends struct_def struct_extends template_class union_def",
   templateFunc: "template_func template_pack_func template_con_func template_req_func template_noexcept_func",
   funcDecl: "func_def func_noexcept_def",
-  operatorDecl: "operator_def operator_noexcept_def",
+  operatorDecl: "operator_def operator_noexcept_def template_operator_def",
   templateClass: "template_class template_pack_class template_con_class",
   conceptDef: "concept_def concept_req_def",
   innerType: "inner_struct inner_class inner_extends inner_union",
