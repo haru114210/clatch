@@ -128,6 +128,7 @@ export function resolveType(text: string, structs: ReadonlyMap<string, string> =
         if (c !== `list<${e}>` || !eat(",")) return null;
         const g = type();
         const m = /^raw "std::(greater|less)" <(.*)>$/.exec(g ?? "");
+        if (g && (/#/.test(g) || /^raw "/.test(g)) && !m) return eat(">") ? `pqueue<${e}, ${g}>` : null; // 自分で作った並べ方
         return m && (m[2] === e || !m[2]) && eat(">") ? `pqueue${m[1] === "greater" ? "_min" : ""}<${e}>` : null;
       }
       const elem = type();
@@ -147,10 +148,12 @@ export function resolveType(text: string, structs: ReadonlyMap<string, string> =
         while (eat(",")) { const v = type(); if (!v) return null; rest += `, ${v}`; }
       }
       let order = ""; // map<K, V, greater<K>> は大きい順
-      if ((tp === "dict" || tp === "set" || tp === "mset") && eat(",")) {
-        const g = /^raw "std::(greater|less)" <(.*)>$/.exec(type() ?? "");
-        if (!g || (g[2] && g[2] !== elem)) return null;
-        if (g[1] === "greater") order = "_desc";
+      if (["dict", "set", "mset", "udict", "uset"].includes(tp) && eat(",")) {
+        const by = type(), g = /^raw "std::(greater|less)" <(.*)>$/.exec(by ?? "");
+        if (!by || (g && ((g[2] && g[2] !== elem) || tp[0] === "u"))) return null;
+        if (!g && /^[^<]*#|^raw "/.test(by)) rest += `, ${by}`; // 自分で作った並べ方・ハッシュ
+        else if (!g) return null;
+        else if (g[1] === "greater") order = "_desc";
       }
       return eat(">") ? member(`${tp}${order}<${elem}${rest}>`) : null;
     }
@@ -228,7 +231,8 @@ export function splitTop(text: string): string[] {
 
 export interface ParamText { type: string; name: string; def?: string; const?: boolean }
 // "list<int> xs, int 目標" -> [{type:"list<int>", name:"xs"}, {type:"int", name:"目標"}]
-export function parseParams(text: string, structs?: ReadonlyMap<string, string>): { params: ParamText[]; error?: string } {
+// noName: 文字なら、その名前を付ける (ラムダの「[](int) { }」)。true は、中身のない関数 (= default / = delete / = 0) なら、「const P&」のように名前を書かなくてもよい
+export function parseParams(text: string, structs?: ReadonlyMap<string, string>, noName: string | boolean = false): { params: ParamText[]; error?: string } {
   const t = normalizeText(text).trim();
   if (!t || t === "void") return { params: [] };
   const params: ParamText[] = [];
@@ -245,6 +249,7 @@ export function parseParams(text: string, structs?: ReadonlyMap<string, string>)
       params.push({ type, name: fp[2] });
       continue;
     }
+    if (noName && resolveType(p, structs)) { params.push({ type: resolveType(p, structs)!, name: `${typeof noName === "string" ? noName : "o"}${params.length ? params.length + 1 : ""}`, ...(def === undefined ? {} : { def }) }); continue; }
     const m = /^(.*\S)\s+([^\s[\]]+(?:\s*\[[^\]]*\])*)$/.exec(p);
     if (!m) return { params, error: `引数「${p}」は「型 名前」の形で書いてください (例: int ${IDENT.test(p) && !resolveType(p, structs) ? p : "x"})` };
     let type = resolveType(m[1], structs), isConst = false;

@@ -175,6 +175,7 @@ export function check(prog: Program): CheckResult {
       return typeEq(from.elem, to.elem) || from.elem.k === "raw" || to.elem.k === "raw" || (from.elem.k === "struct" && to.elem.k === "struct" && isSubclass(from.elem.id, to.elem.id));
     }
     if (to.k === "opt") return assignable(from.k === "opt" ? from.elem : from, to.elem);
+    if (to.k === "struct" && ctorConv(from, to)) return true;
     if (from.k === "struct") return !!convTo(from, to);
     if (from.k === "pair" && to.k === "pair") return assignable(from.a, to.a) && assignable(from.b, to.b);
     if (from.k === "tuple" && to.k === "tuple") return from.items.length === to.items.length && from.items.every((t, i) => assignable(t, to.items[i]));
@@ -188,9 +189,21 @@ export function check(prog: Program): CheckResult {
     }
     return false;
   };
+  // 値 1 つで呼べるコンストラクタがあれば、その型の値も入れられる (Money a = 30; など)。explicit のものは、使われない。自分で作った変換を 2 回つなげることはない
+  let converting = false;
+  const ctorConv = (from: Type, to: Type & { k: "struct" }, all = false): FuncDef | undefined => {
+    if (converting || typeEq(from, to) || (from.k === "struct" && isSubclass(from.id, to.id))) return undefined;
+    converting = true;
+    try {
+      const cs = ctorsOf(to.id).filter((f) => !f.tparams && (all || !f.explicit) && f.params.length > 1 && f.params.slice(2).every(optional) && canAccess(f, to.id) && (typeEq(from, bare(f.params[1].type)) || (!(f.params[1].type.k === "ref" && !f.params[1].type.const && !f.params[1].type.rv) && assignable(from, bare(f.params[1].type)))));
+      return cs.find((f) => typeEq(from, bare(f.params[1].type))) ?? cs[0];
+    } finally { converting = false; }
+  };
+  const viaCtor = (from: Type, to: Type): boolean => to.k === "struct" && !!ctorConv(from, to);
   // 型変換の演算子 (operator bool など)。explicit のものは、if の条件と cast でだけ使われる
   const convsOf = (t: Type, all: boolean): Type[] => (t.k === "struct" ? prog.funcs.filter((f) => f.conv && f.ret && (all || !f.explicit) && lineage(t.id).includes(f.owner!)).map((f) => strip(f.ret!)) : []);
   const convTo = (from: Type, to: Type, all = false): Type | undefined => {
+    if (converting) return undefined;
     const cs = convsOf(from, all), num = cs.filter(isArithmetic);
     return cs.find((r) => typeEq(r, to)) ?? (isArithmetic(to) ? (num.length === 1 ? num[0] : undefined) : cs.find((r) => r.k === "ptr" && to.k === "ptr" && assignable(r, to)));
   };
@@ -198,7 +211,7 @@ export function check(prog: Program): CheckResult {
   const arithConv = (t: Type): Type | undefined => { const r = convsOf(t, false).filter(isArithmetic); return r.length === 1 ? r[0] : undefined; };
   const OP_SYM: Record<string, string> = {
     add: "+", sub: "-", mul: "*", div: "/", mod: "%", neg: "-", not: "!", bitNot: "~",
-    eq: "==", ne: "!=", lt: "<", le: "<=", gt: ">", ge: ">=",
+    eq: "==", ne: "!=", lt: "<", le: "<=", gt: ">", ge: ">=", cmp: "<=>",
     bitAnd: "&", bitOr: "|", bitXor: "^", shl: "<<", shr: ">>",
   };
   const bare = strip;
@@ -208,7 +221,9 @@ export function check(prog: Program): CheckResult {
   const canOwn = (t: Type) => ["struct", "enum", "list", "array", "dict", "set", "queue", "pair", "tuple", "opt", "string"].includes(t.k) && !(t.k === "array" && t.c); // operator を作れる型 (C++ のクラスと enum)
   const findOperator = (sym: string, ts: Type[], es?: Expr[]): FuncDef | undefined => {
     if (!sym || !ts.some(canOwn)) return undefined;
-    let fs = prog.funcs.filter((f) => f.op === sym && !f.tparams && f.params.length === ts.length && f.params.every((p, i) => assignable(ts[i], bare(p.type))) && (!es || refOk(f, es[0])));
+    let fs = prog.funcs.filter((f) => f.op === sym && !f.tparams && f.params.length === ts.length && f.params.every((p, i) => assignable(ts[i], bare(p.type)) && !(viaCtor(ts[i], bare(p.type)) && ((!i && isMethod(f)) || (p.type.k === "ref" && !p.type.const && !p.type.rv)))) && (!es || refOk(f, es[0])));
+    const plain = fs.filter((f) => !f.params.some((p, i) => viaCtor(ts[i], bare(p.type)))); // 型を変えずに使えるものを先に選ぶ
+    if (plain.length) fs = plain;
     if (es && fs.some((f) => f.refq === "&&")) fs = fs.filter((f) => f.refq === "&&");
     return fs.find((f) => f.params.every((p, i) => typeEq(ts[i], bare(p.type)))) ?? templateOp(sym, ts, es) ?? fs[0];
   };
@@ -517,7 +532,15 @@ export function check(prog: Program): CheckResult {
     if (t.k === "packT") { err(`「${typeStr(t)}」の … は、template <typename... Ts> の Ts を使った引数や < > の中だけで使えます`, bid); return false; }
     if (t.k === "ref" && !allowRef) { err("ref はローカル変数と引数の型にだけ使えます (リストの要素や項目には、ポインタ * を使ってください)", bid); return false; }
     // set や map のキーは、並べる (hash なら同じかどうか調べる) ために条件がある
-    const key = (k: Type, hash: boolean | undefined, what: string): boolean => {
+    const key = (k: Type, hash: boolean | undefined, what: string, by?: Type): boolean => {
+      if (by) { // 自分で作った並べ方・ハッシュ
+        if (!validType(k, bid) || !validType(by, bid)) return false;
+        const f = by.k === "struct" ? findOperator("()", hash ? [by, k] : [by, k, k]) : undefined, form = `${hash ? "size_t" : "bool"} operator () ( ${hash ? `const ${typeStr(k)}& a` : `const ${typeStr(k)}& a, const ${typeStr(k)}& b`} ) const`;
+        if (by.k === "raw") return true;
+        if (!f || !f.ret || !isArithmetic(bare(f.ret)) || !(constSelf(f) || f.static)) { err(`${typeStr(by)} を${hash ? "ハッシュ" : "並べ方"}に使うには、「${form}」のメソッドが必要です${f && !constSelf(f) ? " (( ) の後ろの const を忘れずに)" : ""}`, bid); return false; }
+        if (hash && !comparable(k, "==", cmpStruct("=="))) { err(`${typeStr(k)} をキーにするには、operator == も必要です`, bid); return false; }
+        return true;
+      }
       if (hash ? isArithmetic(k) || ["string", "enum", "ptr", "raw"].includes(k.k) : comparable(k, "<", cmpStruct("<"))) return validType(k, bid);
       err(`${what}に使えるのは、数・文字列・enum${hash ? "" : "・pair など、大小を比べられる型"} です (${typeStr(k)} は使えません${!hash && k.k === "struct" ? `。operator < を作ると使えます` : hash ? "。set や map なら使えることがあります" : ""})`, bid);
       return false;
@@ -528,13 +551,13 @@ export function check(prog: Program): CheckResult {
     switch (t.k) {
       case "auto": err("ここでは auto を使えません。型を書いてください", bid); return false;
       case "list": case "array": case "opt": return validType(t.elem, bid);
-      case "queue": if (t.kind === "pq" || t.kind === "pqmin") return key(t.elem, false, "priority_queue "); return validType(t.elem, bid);
-      case "set": return key(t.elem, t.hash, `${typeStr(t).replace(/<.*/, "")} の中身`);
+      case "queue": if (t.kind === "pq" || t.kind === "pqmin") return key(t.elem, false, "priority_queue ", t.by); return validType(t.elem, bid);
+      case "set": return key(t.elem, t.hash, `${typeStr(t).replace(/<.*/, "")} の中身`, t.by);
       case "pair": return validType(t.a, bid) && validType(t.b, bid);
       case "tuple": return t.items.every((x) => validType(x, bid));
       case "raw": return (t.args ?? []).every((x) => validType(x, bid, true));
       case "iter": return validType(t.of, bid);
-      case "dict": return key(t.key, t.hash, "辞書のキー") && validType(t.value, bid);
+      case "dict": return key(t.key, t.hash, "辞書のキー", t.by) && validType(t.value, bid);
       case "struct": {
         if (!structs.has(t.id)) { err(`構造体「${t.nm ?? t.id}」は定義されていません`, bid); return false; }
         if (!t.alias) seeable(structs.get(t.id)!, bid);
@@ -738,6 +761,11 @@ export function check(prog: Program): CheckResult {
         if ((isArithmetic(a) && isArithmetic(b)) || (a.k === "string" && b.k === "string")) return T.bool;
         if (typeEq(a, b) && comparable(a, "<", (t) => !!findOperator(OP_SYM[op], [t, t]) || !!findOperator("<=>", [t, t]) || (a.k !== "struct" && cmpStruct("<")(t)))) return T.bool;
         return bad();
+      case "cmp": { // a <=> b。0 と比べて使う
+        const kind = (t: Type): string => t.k === "float" || t.k === "double" ? "partial" : t.k === "raw" ? /partial|weak/.exec(t.name ?? "")?.[0] ?? "strong" : ({ list: [(t as { elem?: Type }).elem], pair: [(t as { a?: Type }).a, (t as { b?: Type }).b], tuple: (t as { items?: Type[] }).items } as Record<string, (Type | undefined)[] | undefined>)[t.k]?.some((x) => x && kind(x) === "partial") ? "partial" : "strong";
+        if ((isArithmetic(a) && isArithmetic(b)) || (a.k === "string" && (b.k === "string" || isCstr(b))) || (typeEq(a, b) && a.k !== "struct" && comparable(a, "<", cmpStruct("<")))) return { k: "raw", name: `std::${kind(a) === "partial" ? "partial" : kind(b)}_ordering` };
+        return bad();
+      }
       case "and": case "or":
         return boolish(a) && boolish(b) ? T.bool : bad();
       case "not":
@@ -787,7 +815,7 @@ export function check(prog: Program): CheckResult {
       if (!t) return s + (e.k === "nullptr" ? (p.k === "ptr" ? 10 : -1000) : e.k === "lam" ? (p.k === "func" ? 10 : -1000) : 0);
       if (isForward(p1) && f.tparams) return s + (isLvalue(e) && isConstPlace(e) ? 4.9 : 12);
       if (p1.k === "ref" && p1.rv && has(p) && isLvalue(e)) return s - 1000;
-      return s + (has(p) ? 5 : typeEq(t, p) ? 10 + (t.k === "raw" ? 0 : kind(p1, e)) : !assignable(t, p) ? -1000 : isArithmetic(t) && isArithmetic(p) ? (typeEq(promotedArithmetic(t), p) ? 4 : rank(t) === rank(p) ? 2 : 1) : t.k === "struct" && p.k === "struct" ? 3 : 1);
+      return s + (has(p) ? 5 : typeEq(t, p) ? 10 + (t.k === "raw" ? 0 : kind(p1, e)) : !assignable(t, p) ? -1000 : isArithmetic(t) && isArithmetic(p) ? (typeEq(promotedArithmetic(t), p) ? 4 : rank(t) === rank(p) ? 2 : 1) : viaCtor(t, p) ? 0.2 : t.k === "struct" && p.k === "struct" ? 3 : 1);
     }, f.tparams ? (conOf(f) ? -0.5 : -1) - (f.params.at(-1)?.type.k === "packT" ? 3 : 0) + (conOf(f) && !conOk(f, args) ? -5000 : 0) : 0);
     return [...arity].sort((a, b) => score(b) - score(a))[0];
   }
@@ -795,6 +823,16 @@ export function check(prog: Program): CheckResult {
   const isForward = (p: Type) => p.k === "ref" && !!p.rv && !p.const && p.elem.k === "tparam";
   const deleted = (f: FuncDef, what: string, bid?: string) => { if (f.auto === "delete") err(`${what}は = delete なので使えません`, bid); };
   function optional(p: { def?: Expr; type: Type }) { return !!p.def || p.type.k === "packT"; }
+  // { } の中身を全部受け取れる、initializer_list のコンストラクタ
+  function listCtor(id: Id, items: Expr[]): { f: FuncDef; elem: Type } | undefined {
+    for (const f of ctorsOf(id)) {
+      const p = f.params[1] && bare(f.params[1].type);
+      if (f.tparams || p?.k !== "raw" || p.name !== "std::initializer_list" || !p.args?.[0] || !f.params.slice(2).every(optional)) continue;
+      const elem = p.args[0];
+      if (items.every((x) => { const t = inferT(x); return t ? assignable(t, elem) : x.k === "brace" && !isArithmetic(elem); })) return { f, elem };
+    }
+    return undefined;
+  }
   function ctorsOf(id: Id) { return prog.funcs.filter((f) => ownerOfFunc(f) === id && f.nm.endsWith("__ctor")); }
   const srcOf = (id: Id | undefined) => (id ? structs.get(id)?.inst?.of ?? id : undefined);
   const isFriend = (owner: Id) => { const fr = structs.get(owner)?.friends; return !!fr && (enclosing(curOwner).some((c) => fr.includes(srcOf(c)!)) || (!!curFunc && fr.includes(curFunc))); };
@@ -879,7 +917,7 @@ export function check(prog: Program): CheckResult {
     }
     // 関数の入った項目 (std::function) を呼ぶ形
     const fld = findField(t.id, call.nm ?? "", call.nm);
-    if (fld?.field.type.k === "func") {
+    if (fld && (fld.field.type.k === "func" || fld.field.type.k === "raw" || (fld.field.type.k === "struct" && prog.funcs.some((f) => f.op === "()" && lineage((fld.field.type as { id: Id }).id).includes(f.owner!))))) { // operator () のあるクラスの項目も
       const [of, ...args] = call.args;
       Object.assign(call as object, { k: "callv", fn: { k: "field", of, field: fld.field.id, nm: call.nm, bid, at: call.at }, args });
       return true;
@@ -983,7 +1021,7 @@ export function check(prog: Program): CheckResult {
     }
     for (const i of g.mut ?? []) {
       if (!e.args[i]) continue;
-      if (isConstPlace(e.args[i])) err(`const の変数は ${e.name}() で変えられません`, bid);
+      if (e.name !== "tie" && isConstPlace(e.args[i])) err(`const の変数は ${e.name}() で変えられません`, bid); // tie は、比べるだけなら const でもよい
       else if (!isLvalue(e.args[i]) && e.name !== "move") err(`${e.name}() には変数を渡してください`, bid);
     }
     const known = (ts as Type[]).find((t) => t.k !== "raw") ?? T.double;
@@ -1008,6 +1046,7 @@ export function check(prog: Program): CheckResult {
       else { err(`{ } の値は ${typeStr(to)} には入れられません`, e.bid); return null; }
     }
     if (e.k === "lit" && e.type.k === "string" && isCstr(bare(to)) && (bare(to) as { const?: boolean }).const) return (e.ty = T.cstr); // const char* に "abc" を渡す
+    if (e.k === "lit" && e.type.k === "string" && bare(to).k === "struct" && ctorConv(T.cstr, bare(to) as Type & { k: "struct" })?.params[1].type.k === "ptr") return (e.ty = T.cstr); // const char* を受け取るコンストラクタ
     if (e.k === "lam" && bare(to).k === "func") typeLambda(e, (bare(to) as Type & { k: "func" }).params);
     if (e.k === "lam" && bare(to).k === "opt") return exTo(e, (bare(to) as Type & { k: "opt" }).elem);
     return ex(e);
@@ -1333,7 +1372,7 @@ export function check(prog: Program): CheckResult {
   // 実行する前に決まる値。分からなければ null
   function cval(e: Expr): number | boolean | null {
     switch (e.k) {
-      case "lit": return typeof e.value === "string" ? null : e.value;
+      case "lit": return typeof e.value === "string" || e.big ? null : e.value;
       case "con": return evalCon(e, undefined, e.bid);
       case "req": return evalReq(e);
       case "sizeof": return e.type.k === "ptr" && e.type.smart === "shared" ? 16 : SIZES[e.type.k] ?? null;
@@ -1513,11 +1552,12 @@ export function check(prog: Program): CheckResult {
     if (e.k === "field") {
       if (e.of.ty?.k === "struct" && findField(e.of.ty.id, e.field, e.nm)?.field.const) return true;
       if (e.of.ty?.k === "pair" && e.of.ty.mapEl && e.field === "first") return true; // map のキーは変えられない
-      if (e.of.ty?.k === "struct" && findField(e.of.ty.id, e.field, e.nm)?.field.type.k === "ref") return false;
+      const fd = e.of.ty?.k === "struct" ? findField(e.of.ty.id, e.field, e.nm)?.field : undefined;
+      if (fd && (fd.type.k === "ref" || fd.mut)) return false; // mutable は、const のメソッドの中でも変えられる
       return isConstPlace(e.of);
     }
     if (e.k === "index") return e.of.ty?.k === "ptr" ? !!e.of.ty.const : isConstPlace(e.of);
-    if (e.k === "deref") { const t = e.of.ty; return (t?.k === "ptr" && !!t.const) || (t?.k === "iter" && (t.of.k === "set" || !!t.const)) || (t?.k === "opt" && isConstPlace(e.of)); }
+    if (e.k === "deref") { const t = e.of.ty; return (!!e.ro && t?.k === "struct") || (t?.k === "ptr" && !!t.const) || (t?.k === "iter" && (t.of.k === "set" || !!t.const)) || (t?.k === "opt" && isConstPlace(e.of)); }
     if (e.k === "tget") return isConstPlace(e.of);
     if (e.k === "op" && e.op === "cond") return isConstPlace(e.args[1]) || isConstPlace(e.args[2]);
     if (e.k === "cm") return ["at", "front", "back", "top", "value"].includes(e.name) && (isConstPlace(e.of) || e.name === "top" && e.of.ty?.k === "queue" && e.of.ty.kind !== "stack");
@@ -1675,6 +1715,13 @@ export function check(prog: Program): CheckResult {
         if (!s) { err(`構造体「${e.nm ?? e.id}」は定義されていません`, e.bid); e.fields.forEach(inferT); return null; }
         const t: Type = { k: "struct", id: e.id, nm: s.nm };
         validType(t, e.bid);
+        const il = e.br || (e.ctor === undefined && e.fields.length) ? listCtor(e.id, e.fields) : undefined;
+        if (il) { // Poly{1, 2, 3} は、initializer_list を受け取るコンストラクタを先に使う
+          if (!canAccess(il.f, e.id)) err(`「${s.nm}」のコンストラクタは ${il.f.private ? "private" : "protected"} なので、外からは作れません`, e.bid);
+          Object.assign(e, { br: true, ctor: true, il: il.elem });
+          checkItems(e.fields, il.elem, `「${s.nm}」の { }`);
+          return t;
+        }
         if (ctorsOf(e.id).length || (e.fields.length === 1 && e.fields[0].k !== "brace" && !lamNeedsType(e.fields[0]) && typeEq(inferT(e.fields[0]) ?? T.raw, t))) { if (e.ctor === undefined) e.br = true; e.ctor = true; checkCtorArgs(e.id, e.fields, e.bid); return t; }
         if (e.ctor && !e.fields.length) { e.ctor = false; return t; } // 「P()」は何も指定しない初期化
         e.ctor = false; // コンストラクタがなくても P(1, 2) と書ける (C++20)。{ } で出す
@@ -1734,6 +1781,8 @@ export function check(prog: Program): CheckResult {
           if (e.args[2].k === "brace") b = a ? exTo(e.args[2], decay(a)) : ex(e.args[2]);
           const np = (x: Expr, t: Type | null) => (x.k === "nullptr" && t?.k === "ptr" && t.smart !== "weak" ? t : null);
           if ((np(e.args[1], b) || np(e.args[2], a)) && copyable((b ?? a)!)) return b ?? a;
+          const lit = (i: number) => e.args[i].k === "lit" && (e.args[i] as { type?: Type }).type?.k === "string";
+          if (a && b && (isCstr(a) && lit(2) || isCstr(b) && lit(1))) return T.cstr; // p ? p : "なし"
           if (!a || !b) { if ([1, 2].some((i) => e.args[i].k === "nullptr")) err("? : の nullptr は、もう片方が普通のポインタのときだけ使えます", e.bid); return null; }
           if (isArithmetic(a) && isArithmetic(b) && !typeEq(a, b)) return promotedArithmetic(a, b);
           if (typeEq(a, b) && isLvalue(e.args[1]) && isLvalue(e.args[2])) return a; // どちらかの変数そのもの
@@ -1756,6 +1805,10 @@ export function check(prog: Program): CheckResult {
         if (e.op === "shr" && ts[0]!.k === "struct" && isStream(ts[0]!)) {
           if (!isLvalue(e.args[1]) && ts[1]!.k !== "raw") err(">> の右には変数を書いてください", e.bid);
           else if (isConstPlace(e.args[1])) err("const の変数には読み込めません", e.bid);
+        }
+        if (ownOps.has(OP_SYM[e.op]) && ts.length === 2) for (const i of [0, 1]) { // a == "abc" で、a のクラスが const char* を受け取るとき
+          const x = e.args[i], as = ts.map((t, j) => (j === i ? T.cstr : t)) as Type[];
+          if (x.k === "lit" && x.type.k === "string" && ts[1 - i]!.k === "struct" && !findOperator(OP_SYM[e.op], ts as Type[], e.args) && findOperator(OP_SYM[e.op], as, e.args)) ts[i] = x.ty = T.cstr;
         }
         if (ownOps.has(OP_SYM[e.op]) && ts.some((t) => canOwn(t!) && t!.k !== "struct")) e.own = !!findOperator(OP_SYM[e.op], ts as Type[], e.args);
         return opType(e.op, ts as Type[], e.bid, e.args);
@@ -1961,6 +2014,7 @@ export function check(prog: Program): CheckResult {
         const rel = (x: Type, y: Type): boolean => (x.k === "ptr" && y.k === "ptr" && !x.smart && !y.smart && (!x.const || !!y.const) && x.elem.k === "struct" && y.elem.k === "struct" && (isSubclass(x.elem.id, y.elem.id) || isSubclass(y.elem.id, x.elem.id))) || (y.k === "ref" && x.k === "struct" && y.elem.k === "struct" && (isSubclass(x.id, y.elem.id) || isSubclass(y.elem.id, x.id)));
         if (ft && e.type.k === "bool" && boolish(ft)) return T.bool;
         if (ft && convTo(ft, bare(e.type), true)) return bare(e.type);
+        if (ft && bare(e.type).k === "struct" && ctorConv(ft, bare(e.type) as Type & { k: "struct" }, true)) return bare(e.type);
         if (ft && (rel(ft, e.type) || (e.type.k !== "ptr" && !isArithmetic(e.type) && assignable(ft, e.type)))) return bare(e.type);
         if (ft && ft.k !== "raw" && e.type.k !== "raw" && !(typeEq(ft, e.type) || (isArithmetic(ft) && isArithmetic(e.type)) || (ft.k === "enum" && isIntegral(e.type)) || (isIntegral(ft) && e.type.k === "enum"))) {
           err(`${typeStr(ft)} から ${typeStr(e.type)} への cast はできません`, e.bid);
@@ -1977,8 +2031,16 @@ export function check(prog: Program): CheckResult {
         if (!t) return null;
         if (t.k === "ptr" && t.smart === "weak") { err("weak_ptr の中身は、p.lock() で shared_ptr にしてから使います", e.bid); return null; }
         if (t.k === "opt") return t.elem;
+        if (e.arrow && t.k === "struct") { // 自分で作った operator ->
+          let r: Type | undefined = t;
+          for (let i = 0; i < 9 && r?.k === "struct"; i++) r = findOperator("->", [r], [e.of])?.ret;
+          const p = r && bare(r);
+          if (p?.k === "ptr" && p.smart !== "weak") { e.ro = !!p.const; return p.elem; }
+          err(p ? `operator -> は、ポインタを返すようにしてください (${typeStr(p)} を返しています)` : `「${typeStr(t)}」はポインタではないので、-> ではなく . を使います (operator -> を作ると使えます)`, e.bid);
+          return null;
+        }
         const own = findOperator("*", [t], [e.of]);
-        if (own?.ret) return bare(own.ret);
+        if (own?.ret) { if (t.k === "struct") e.ro = own.ret.k === "ref" && !!own.ret.const; return bare(own.ret); }
         const to = t.k === "array" && !t.c ? undefined : pointee(t);
         if (!to) { err(`* はポインタにだけ使えます (${typeStr(t)} が渡されています)`, e.bid); return null; }
         return to;
@@ -1986,6 +2048,7 @@ export function check(prog: Program): CheckResult {
       case "addr": {
         const t = ex(e.of);
         if (!t) return null;
+        if (e.of.k === "fnref") { const f = e.of as Expr & { k: "fnref" }; Object.assign(e as object, { k: "fnref", id: f.id }); return ex(e); } // &関数 は、関数の名前だけと同じ
         if (!isLvalue(e.of)) { err(`& は変数・項目・添字にだけ使えます`, e.bid); return null; }
         return { k: "ptr", elem: t, ...(isConstPlace(e.of) ? { const: true } : {}) };
       }
@@ -2012,6 +2075,7 @@ export function check(prog: Program): CheckResult {
         return;
       }
       if (t.k === "queue" && n === 1 && a?.k === "raw") return;
+      if (n === 1 && a && t.by && typeEq(a, t.by)) return; // set<P, 並べ方> s(並べ方(…))
     }
     if ((t.k === "pair" || t.k === "tuple") && n > 1) { const tmp: Expr = { k: "arr", type: t, items: args, bid }; ex(tmp); return; }
     if (n > 1) { err(`${typeStr(t)} の最初の値は1つだけ書けます`, bid); args.forEach(inferT); return; }
@@ -2165,6 +2229,32 @@ export function check(prog: Program): CheckResult {
   }
   const withNoWait = (where: string, f: () => void) => { const old = noWait; noWait = where; f(); noWait = old; };
   // 型の分からない変数。使われても「未宣言」のエラーを重ねて出さないために登録する
+  // begin() と end() を自分で作ったクラスの範囲 for。取り出す中身の型を返す
+  function ownRange(s: Stmt & { k: "forEach" }, t: Type & { k: "struct" }): { elem: Type; ref: boolean; ro: boolean } | null | undefined {
+    if (!["begin", "end"].every((n) => lineage(t.id).some((c) => methodsNamed(c, n).length))) return undefined;
+    const calls = ["begin", "end"].map((nm): Expr => ({ k: "call", fn: ".", nm, args: [s.list], bid: s.bid } as Expr));
+    const [from, to] = calls.map((c) => ex(c));
+    if (!from || !to) return null;
+    s.own = calls;
+    if (from.k === "raw") return { elem: T.raw, ref: true, ro: false };
+    const bad = (m: string) => { err(`「${typeStr(t)}」の範囲 for: begin() が返す ${typeStr(from)} ${m}`, s.bid); return null; };
+    const at: Expr = { k: "var", id: `${s.id}_at`, nm: "begin()", bid: s.bid };
+    pushHeader();
+    declare(at.id, "begin()", from, s.bid);
+    try {
+      ex(at);
+      if (isIter(from)) {
+        if (!isIter(to)) return bad(`と、end() が返す ${typeStr(to)} は、比べられません`);
+        const d: Expr = { k: "deref", of: at, bid: s.bid }, elem = ex(d);
+        return elem && { elem, ref: true, ro: isConstPlace(d) };
+      }
+      if (from.k !== "struct") return bad("は、* と ++ で 1 つずつ進められません");
+      if (!findOperator("!=", [from, to]) && !findOperator("==", [from, to]) && !findOperator("==", [to, from])) return bad("に、end() と比べる operator != がありません");
+      if (!findOperator("++", [from], [at])) return bad("に、次へ進む operator ++ がありません");
+      const r = findOperator("*", [from], [at])?.ret;
+      return r ? { elem: bare(r), ref: r.k === "ref", ro: r.k !== "ref" || !!r.const } : bad("に、中身を取り出す operator * がありません");
+    } finally { scopes.pop(); }
+  }
   function quietDeclare(id: Id, name: string) { useId(id, `変数「${name}」`); unknownVars.add(id); }
   const unknownVars = new Set<Id>();
   const plainT = (t: Type): Type => { const { alias: _a, pk: _p, ...p } = t; return p as Type; };
@@ -2268,7 +2358,7 @@ export function check(prog: Program): CheckResult {
         const early = s.type.k === "func" && !s.auto && s.init?.k === "lam"; // 再帰するラムダは、自分の名前を中で使える
         if (early) declare(s.id, s.nm ?? s.id, s.type, s.bid, s.const);
         const hasCtor = s.type.k === "struct" && ctorsOf(s.type.id).length > 0;
-        if (s.const && !s.init && !s.ctorArgs && !hasCtor && (s.type as Type).k !== "raw") err(`const 変数「${s.nm ?? s.id}」は宣言時に初期化が必要です`, s.bid);
+        if (s.const && !s.init && !s.ctorArgs && !hasCtor && (s.type as Type).k !== "raw" && !(s.type.k === "struct" && structs.get(s.type.id)?.fields.every((f) => f.init || f.static))) err(`const 変数「${s.nm ?? s.id}」は宣言時に初期化が必要です`, s.bid);
         if (s.type.k === "ref" && !s.init) err(`参照「${s.nm ?? s.id}」は、宣言するときに相手の変数が必要です (ref は宣言時に初期化が必要です)`, s.bid);
         if (s.init && s.type.k === "ref" && s.type.rv) checkRvBind(s.init, exTo(s.init, s.type.elem), s.type, `「${s.nm}」`, s.bid);
         else if (s.init && s.type.k === "ref" && !s.type.const) checkRefBind(s.init, exTo(s.init, s.type.elem), s.type.elem, s.bid);
@@ -2300,6 +2390,7 @@ export function check(prog: Program): CheckResult {
         const tt = ex(s.target);
         if (s.target.k === "generic" && s.target.name === "tie") { // tie(a, b) = f()
           const vt = tt && exTo(s.value, tt);
+          if (s.target.args.some(isConstPlace)) err("const の変数は tie() で変えられません", s.bid);
           const two = tt?.k === "pair" && vt?.k === "tuple" && vt.items.length === 2 && assignable(vt.items[0], tt.a) && assignable(vt.items[1], tt.b); // 2 つの tuple も受け取れる
           if (tt && vt && !two && !assignable(vt, tt)) err(`${typeStr(vt)} の値は、この tie に入れられません`, s.bid);
           break;
@@ -2314,6 +2405,10 @@ export function check(prog: Program): CheckResult {
           else if (vt && typeEq(vt, tt) && selfParam(f, (tt as { id: Id }).id)) noCopy(s.value, vt, s.bid, true);
           else { deleted(f, "この operator = ", s.bid); passArg(s.value, f.params[1], "operator = ", s.bid); }
           break;
+        }
+        if (s.op && tt && s.value.k === "brace" && canOwn(tt)) { // bag += {1, 2}。演算子の右の引数の型にする
+          const sym = `${OP_SYM[s.op]}=`, to = prog.funcs.filter((f) => f.op === sym && !f.tparams && f.params.length === 2 && f.params[0].type.k === "ref" && assignable(tt, bare(f.params[0].type)));
+          if (to.length === 1) exTo(s.value, bare(to[0].params[1].type));
         }
         const vt = tt && !s.op ? exTo(s.value, tt) : inferT(s.value) ?? null;
         if (tt?.k === "pair" && tt.mapEl) { err("辞書の中身は、まとめて代入できません (キーは変えられないため)。値だけを ->second に入れてください", s.bid); break; }
@@ -2345,6 +2440,7 @@ export function check(prog: Program): CheckResult {
           if (s.incdec && isIter(tt)) break;
           if (s.op && isStream(tt)) break;
           if (s.incdec && !(isArithmetic(tt) && tt.k !== "bool")) { err(`${s.op === "add" ? "++" : "--"} は ${typeStr(tt)} には使えません`, s.bid); break; }
+          if (s.op === "add" && tt.k === "string" && s.value.k === "rawx" && /^std::to(upper|lower)$/.test(s.value.name)) break; // t += toupper(c) は、1 文字を足す
           const rt = s.op ? opType(s.op, [tt, vt], s.bid) : vt;
           if (!s.op) noCopy(s.value, vt, s.bid, true);
           if (!s.op && tt.k === "ptr" && isCstr(tt) && tt.const && s.value.k === "lit" && vt.k === "string") break;
@@ -2517,10 +2613,11 @@ export function check(prog: Program): CheckResult {
         break;
       }
       case "forEach": {
-        const t = ex(s.list);
-        if (s.vt && !(t && itemOf(t) && validType(s.vt, s.bid, true))) s.vt = undefined;
+        if (s.vt && isCstr(s.vt) && s.list.k === "brace" && s.list.items.every((x) => x.k === "lit" && x.type.k === "string")) Object.assign(s.list as object, { k: "list", elem: T.cstr }); // for (const char* s : {"a", "b"})
+        const t = ex(s.list), mine = t?.k === "struct" ? ownRange(s, t) : undefined, item = mine?.elem ?? itemOf(t);
+        if (s.vt && !(t && item && validType(s.vt, s.bid, true))) s.vt = undefined;
         if (s.vt && t) { // 変数の前に書いた型
-          const it = itemOf(t)!, vt = s.vt;
+          const it = item!, vt = s.vt;
           if (it.k === "raw") s.mode = s.mode && !s.vc ? s.mode : undefined;
           else if (typeEq(bare(vt), bare(it)) || hasAuto(vt)) s.vt = undefined;
           else if (s.mode === "ref" && vt.k === "struct" && it.k === "struct" && isSubclass(it.id, vt.id)) s.vt = undefined; // 親クラスの参照
@@ -2544,7 +2641,20 @@ export function check(prog: Program): CheckResult {
           if (t && t.k !== "list" && t.k !== "array") { err(`${lb} で回せるのは、リストと配列だけです (${typeStr(t)} が渡されています)`, s.bid); break; }
         }
         const seq = t?.k === "list" || t?.k === "array"; // 範囲 for はリストと固定長配列に使える
-        if (t && !itemOf(t)) err(`範囲 for は、リスト・配列・文字列・set・辞書に使えます (${typeStr(t)} が渡されています)${t.k === "queue" ? "。queue や stack は、while で empty() になるまで取り出します" : ""}`, s.bid);
+        if (t && !item && mine !== null) err(`範囲 for は、リスト・配列・文字列・set・辞書と、begin() と end() のあるクラスに使えます (${typeStr(t)} が渡されています)${t.k === "queue" ? "。queue や stack は、while で empty() になるまで取り出します" : ""}`, s.bid);
+        if (mine) {
+          if (s.mode === "ptr") err(`${typeStr(t!)} の範囲 for では、* は使えません`, s.bid);
+          if (!s.mode && mine.ref && !copyable(mine.elem)) err(`${typeStr(t!)} の中身はコピーできないので、変数の前に & を付けてください (&${s.nm ?? "x"})`, s.bid);
+          s.elem = mine.elem;
+          s.ro = (s.mode === "ref" && !s.rv && mine.ro) || undefined;
+          pushHeader();
+          declare(s.id, s.nm ?? s.id, s.vt ?? mine.elem, s.bid, !!s.mode && mine.ref && mine.ro || !!s.ro);
+          loopDepth++;
+          block(s.body);
+          loopDepth--;
+          scopes.pop();
+          break;
+        }
         if (t && (t.k === "set" || t.k === "dict" || t.k === "raw")) { // set の中身と、辞書のキーは変えられない
           if (s.mode === "ptr") err(`${typeStr(t)} の範囲 for では、* は使えません`, s.bid);
           if (!s.mode && !copyable(itemOf(t)!)) err(`${typeStr(t)} の中身はコピーできないので、変数の前に & を付けてください (&${s.nm ?? "x"})`, s.bid);

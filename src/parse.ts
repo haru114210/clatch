@@ -24,7 +24,7 @@ function lex(src: string): Tok[] {
   const toks: Tok[] = [];
   let i = 0;
   let line = 1;
-  const SYM3 = ["<<=", ">>="];
+  const SYM3 = ["<<=", ">>=", "<=>"];
   const SYM2 = ["++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", "->", "::"];
   const SYM1 = "{}()[]<>,:;=+-*/%.!&|^~?";
   const suffix = (re: RegExp) => { let s = ""; while (i < cs.length && re.test(cs[i])) s += cs[i++]; return s.toLowerCase(); };
@@ -244,19 +244,20 @@ export function parse(src: string): Program {
         return t.v === "pair" ? { k: "pair", a: as[0], b: as[1] } : { k: "tuple", items: as };
       }
       case "set": case "uset": case "mset": case "set_desc": case "mset_desc": case "deque": case "queue": case "stack": case "pqueue": case "pqueue_min": case "optional": case "cptr": case "weak_ptr": case "iterof": case "citerof": {
-        const [elem, more] = typeArgs();
-        if (!elem || more) fail(`${t.v} には型を1つ書いてください`, t);
+        const [elem, more, extra] = typeArgs(), ordered = ["set", "uset", "mset", "pqueue"].includes(t.v); // set<P, 並べ方>
+        if (!elem || extra || (more && !ordered)) fail(`${t.v} には型を1つ書いてください`, t);
+        const by = more ? { by: more } : {};
         switch (t.v) {
           case "deque": return { k: "list", elem, deque: true };
           case "queue": case "stack": return { k: "queue", elem, kind: t.v };
-          case "pqueue": return { k: "queue", elem, kind: "pq" };
+          case "pqueue": return { k: "queue", elem, kind: "pq", ...by };
           case "pqueue_min": return { k: "queue", elem, kind: "pqmin" };
           case "optional": return { k: "opt", elem };
           case "cptr": return { k: "ptr", elem, const: true };
           case "weak_ptr": return { k: "ptr", elem, smart: "weak" };
           case "iterof": return { k: "iter", of: elem };
           case "citerof": return { k: "iter", of: elem, const: true };
-          default: return { k: "set", elem, ...(t.v === "uset" ? { hash: true } : t.v.startsWith("mset") ? { multi: true } : {}), ...(t.v.endsWith("_desc") ? { desc: true } : {}) };
+          default: return { k: "set", elem, ...(t.v === "uset" ? { hash: true } : t.v.startsWith("mset") ? { multi: true } : {}), ...(t.v.endsWith("_desc") ? { desc: true } : {}), ...by };
         }
       }
       case "unsigned":
@@ -284,9 +285,9 @@ export function parse(src: string): Program {
         expectSym("<");
         const key = parseType();
         expectSym(",");
-        const value = parseType();
+        const value = parseType(), by = acceptSym(",") ? { by: parseType() } : {};
         closeType();
-        return { k: "dict", key, value, ...(t.v === "udict" ? { hash: true } : t.v === "dict_desc" ? { desc: true } : {}) };
+        return { k: "dict", key, value, ...by, ...(t.v === "udict" ? { hash: true } : t.v === "dict_desc" ? { desc: true } : {}) };
       }
       case "ptr": case "unique_ptr": case "shared_ptr": {
         expectSym("<");
@@ -379,12 +380,17 @@ export function parse(src: string): Program {
     }
     return l;
   }
-  function parseRelational(): Expr {
+  function parseThree(): Expr { // a <=> b
     let l = parseShift();
+    while (isSym("<=>")) { const t = next(); l = op("cmp", [l, parseShift()], t); }
+    return l;
+  }
+  function parseRelational(): Expr {
+    let l = parseThree();
     const names: Record<string, string> = { "<": "lt", "<=": "le", ">": "gt", ">=": "ge" };
     while (peek().t === "sym" && names[peek().v]) {
       const t = next();
-      l = op(names[t.v], [l, parseShift()], t);
+      l = op(names[t.v], [l, parseThree()], t);
     }
     return l;
   }
@@ -431,7 +437,7 @@ export function parse(src: string): Program {
       const t = next();
       const e = parseUnary();
       if (e.k === "lit" && typeof e.value === "number" && ["int", "long", "float", "double"].includes(e.type.k)) {
-        return { ...e, value: -e.value };
+        return { ...e, value: -e.value, ...(e.big ? { big: `-${e.big}` } : {}) };
       }
       return op("neg", [e], t);
     }
@@ -464,7 +470,7 @@ export function parse(src: string): Program {
       if (isSym("++") || isSym("--")) {
         next();
         e = { k: "incdec", op: t.v as "++" | "--", prefix: false, of: e, bid: bid(t) };
-      } else if (isSym("(") && sameLine() && ["lam", "index", "call", "callv", "deref", "cond"].includes(e.k) || (isSym("(") && sameLine() && ((e.k === "cast" && e.fwd) || (e.k === "generic" && e.name === "move")))) { // 値として得た関数をすぐ呼ぶ
+      } else if (isSym("(") && sameLine() && (["lam", "index", "call", "callv", "deref", "cond"].includes(e.k) || (e.k === "structInit" && e.ctor) || (e.k === "rawx" && !!e.args)) || (isSym("(") && sameLine() && ((e.k === "cast" && e.fwd) || (e.k === "generic" && e.name === "move")))) { // 値として得た関数をすぐ呼ぶ
         e = { k: "callv", fn: e, args: parseArgs(), bid: bid(t) };
       } else if (isSym("[")) {
         next();
@@ -473,7 +479,7 @@ export function parse(src: string): Program {
         e = { k: "index", of: e, at, bid: bid(t) };
       } else if (isSym(".") || isSym("->")) {
         next();
-        if (t.v === "->") e = { k: "deref", of: e, bid: bid(t) }; // p->x は (*p).x と同じ
+        if (t.v === "->") e = { k: "deref", of: e, arrow: true, bid: bid(t) }; // p->x は (*p).x と同じ
         const f = peek();
         if (f.t !== "ref" && (f.t !== "id" || (KEYWORDS.has(f.v) && !sameLine()))) fail(`項目名が必要です (見つかったもの: ${show(f)})`);
         next();
@@ -513,11 +519,12 @@ export function parse(src: string): Program {
     }
     switch (t.t) {
       case "int": {
-        const n = Number(t.v);
-        if (!Number.isSafeInteger(n)) fail("整数は 2^53 未満にしてください", t);
-        const u = !!t.suf?.includes("u"), l = !!t.suf?.includes("l");
+        const n = Number(t.v), exact = BigInt(t.v), big = !Number.isSafeInteger(n) || undefined;
+        const u = !!t.suf?.includes("u") || (!!t.hex && exact >= 1n << 63n), l = !!t.suf?.includes("l");
+        if (exact >= 1n << 64n) fail("整数が大きすぎます (いちばん大きいのは 18446744073709551615ULL)", t);
+        if (!u && exact >= 1n << 63n) fail("long long に入らない大きさの整数です。後ろに ULL を付けてください (unsigned long long)", t);
         const kind = u ? (l || n > 0xffffffff ? "ulong" : "uint") : l ? "long" : n <= 0x7fffffff ? "int" : t.hex && n <= 0xffffffff ? "uint" : "long";
-        return { k: "lit", type: { k: kind }, value: n, bid: bid(t), ...(t.hex ? { hex: true } : {}) };
+        return { k: "lit", type: { k: kind }, value: n, bid: bid(t), ...(t.hex ? { hex: true } : {}), ...(big ? { big: t.v } : {}) };
       }
       case "dbl": return { k: "lit", type: { k: t.suf?.includes("f") ? "float" : "double" }, value: Number(t.v), bid: bid(t) };
       case "char": return { k: "lit", type: { k: "char" }, value: t.v, bid: bid(t) };
@@ -722,7 +729,7 @@ export function parse(src: string): Program {
       if (BUILTINS[e.name].ret) return { k: "expr", e, bid: bid(t) };
       return { k: "builtinStmt", name: e.name, args: e.args, bid: bid(t) };
     }
-    if (["generic", "structInit", "rawx", "callv", "ctorx", "fold"].includes(e.k) || (e.k === "op" && (e.op === "shl" || e.op === "shr"))) return { k: "expr", e, bid: bid(t) };
+    if (["generic", "structInit", "rawx", "callv", "ctorx", "fold", "index"].includes(e.k) || (e.k === "op" && (e.op === "shl" || e.op === "shr"))) return { k: "expr", e, bid: bid(t) };
     if (e.k === "call") return e.targs || e.mtargs ? { k: "expr", e, bid: bid(t) } : { k: "callStmt", fn: e.fn, args: e.args, nm: e.nm, bid: bid(t), at: e.at, ...(e.base ? { base: e.base } : {}) };
     return fail("文として書けない式です (代入か関数呼び出しだけが文になります)", t);
   }
@@ -1113,8 +1120,10 @@ export function parse(src: string): Program {
           let prot = false;
           let isStatic = false;
           let cst = false;
-          while (isId("private") || isId("protected") || isId("static") || isId("const")) {
+          let mut = false;
+          while (isId("private") || isId("protected") || isId("static") || isId("const") || isId("mutable")) {
             if (acceptId("const")) cst = true;
+            if (acceptId("mutable")) mut = true;
             if (isId("private")) { priv = true; next(); }
             if (isId("protected")) { prot = true; next(); }
             if (isId("static")) { isStatic = true; next(); }
@@ -1123,7 +1132,7 @@ export function parse(src: string): Program {
           expectSym(":");
           const type = parseType();
           const init = acceptSym("=") ? parseExpr() : undefined;
-          fields.push({ id: f.id!, nm: f.v, type, init, const: cst || undefined, private: priv || undefined, protected: prot || undefined, static: isStatic || undefined, un });
+          fields.push({ id: f.id!, nm: f.v, type, init, const: cst || undefined, mut: mut || undefined, private: priv || undefined, protected: prot || undefined, static: isStatic || undefined, un });
           if (!acceptSym(";")) acceptSym(",");
         }
         expectSym("}");

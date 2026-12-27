@@ -262,6 +262,7 @@ export function gpuKernel(body: Stmt[], loop: GpuLoop, host: GpuHost): GpuKernel
     if (outside(e)) return outer(e);
     switch (e.k) {
       case "lit": {
+        if (e.big) no("GPU では、2^53 以上の整数は使えません");
         const k = kind(e.type), v = Number(e.value);
         if (k === "bool") return { s: e.value ? "true" : "false", t: k };
         if (k === "int") return { s: v === -2147483648 ? "int(0x80000000u)" : v < 0 ? `(${Math.trunc(v)})` : `${Math.trunc(v)}`, t: k };

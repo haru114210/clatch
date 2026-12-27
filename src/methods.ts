@@ -77,7 +77,7 @@ export function methodsOf(t: Type): Methods | null {
         contains: { args: [T.string], ret: T.bool, cpp: (o, [s]) => `(${o}.find(${s}) != std::string::npos)` },
         starts_with: plain("starts_with", [T.string], T.bool),
         ends_with: plain("ends_with", [T.string], T.bool),
-        compare: plain("compare", [T.string], T.int),
+        compare: [plain("compare", [T.string], T.int), plain("compare", [T.int, T.int, T.string], T.int)],
         push_back: plain("push_back", [T.char], undefined, { mut: true }),
         pop_back: checked("pop_back", undefined, true),
         append: [plain("append", [T.string], T.string, { mut: true }), { args: [T.int, T.char], ret: T.string, mut: true, cpp: (o, [n, c]) => `${o}.append(${idx(n)}, ${c})` }],

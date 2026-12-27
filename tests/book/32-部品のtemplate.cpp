@@ -1,0 +1,10 @@
+// template のクラスいろいろ
+template <typename T> class LinkedList { private: struct Node { T v; unique_ptr<Node> next; explicit Node(T x) : v(std::move(x)) {} }; unique_ptr<Node> head; size_t n = 0; public: void push(T x) { auto p = make_unique<Node>(std::move(x)); p->next = std::move(head); head = std::move(p); ++n; } optional<T> pop() { if (!head) return nullopt; T v = std::move(head->v); head = std::move(head->next); --n; return v; } size_t size() const { return n; } void reverse() { unique_ptr<Node> r; while (head) { auto nx = std::move(head->next); head->next = std::move(r); r = std::move(head); head = std::move(nx); } head = std::move(r); } template <typename F> void each(F f) const { for (const Node* p = head.get(); p; p = p->next.get()) f(p->v); } };
+template <typename K, typename V> class Cache { private: size_t cap; deque<K> order; unordered_map<K, V> m; public: explicit Cache(size_t c) : cap(c) {} void put(const K& k, V v) { if (!m.count(k)) { if (m.size() == cap) { m.erase(order.front()); order.pop_front(); } order.push_back(k); } m[k] = std::move(v); } const V* get(const K& k) const { auto it = m.find(k); return it == m.end() ? nullptr : &it->second; } };
+template <typename T, size_t N> class Ring { private: array<T, N> a{}; size_t i = 0; public: void add(T x) { a[i++ % N] = x; } T sum() const { return accumulate(a.begin(), a.end(), T{}); } static size_t capacity() { return N; } };
+template <typename T> T clampTo(T x, T lo, T hi) { return x < lo ? lo : hi < x ? hi : x; }
+int main() {
+  LinkedList<string> l; for (auto s : {"a", "b", "c"}) l.push(s); l.reverse(); l.each([](const string& s) { cout << s; }); cout << l.size() << *l.pop() << l.size() << endl; while (l.pop()) {} cout << l.pop().value_or("空") << endl;
+  Cache<string, int> c(2); c.put("x", 1); c.put("y", 2); c.put("z", 3); cout << (c.get("x") ? "ある" : "ない"); if (const int* p = c.get("z")) cout << *p; cout << endl;
+  Ring<int, 3> r; for (int i = 1; i <= 5; i++) r.add(i); cout << r.sum() << " " << Ring<double, 8>::capacity() << endl; cout << clampTo(5, 1, 3) << clampTo<double>(0.5, 1, 3) << clampTo(string("m"), string("a"), string("f")) << endl;
+}

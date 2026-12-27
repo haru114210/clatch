@@ -7,7 +7,7 @@ import { ALGOS } from "../../src/algos.ts";
 import { RAW_TYPES, STD_CLASSES, STD_NAMES, RAW_FUNCS, STD_SPACES } from "../../src/stdlib.ts";
 import type { Type } from "../../src/ir.ts";
 import { GENERIC_BLOCKS, METHOD_BLOCKS } from "./defs.ts";
-import { allDeclNames, eachBlock, syncCalls, withoutDisabled } from "./edit.ts";
+import { QUOTED, allDeclNames, eachBlock, syncCalls, withoutDisabled } from "./edit.ts";
 import type { Workspace } from "./edit.ts";
 import { isConceptName } from "../../src/concepts.ts";
 import { FUNC_DEFS, GLOBAL_DEFS, NS_FUNCS, OPERATOR_DEFS, TEMPLATE_CLASSES, TEMPLATE_FUNCS, TEMPLATE_METHODS, isGlobalScript, tparamText as tparamSource } from "./model.ts";
@@ -63,7 +63,7 @@ const STRUCT_DEFS = new Set(["struct_def", "struct_extends", "union_def", "inner
 // クラスの中に置く型
 export const INNER_CLASS_DEFS = new Set(["inner_struct", "inner_class", "inner_extends", "inner_union"]);
 export const INNER_DEFS = new Set([...INNER_CLASS_DEFS, "inner_enum", "inner_using"]);
-const OPERATORS = /^(\+|-|\*|\/|%|==|!=|<|<=|>|>=|<=>|=|\+=|-=|\*=|\/=|%=|\[\]|\(\)|<<|>>|&|\||\^|&&|\|\||!|~|\+\+|--)$/;
+const OPERATORS = /^(\+|-|\*|\/|%|==|!=|<|<=|>|>=|<=>|=|\+=|-=|\*=|\/=|%=|\[\]|\(\)|<<|>>|&|\||\^|&&|\|\||!|~|\+\+|--|->)$/;
 const TOP_DEFS = new Set([...CLASS_DEFS, "enum_def", "global_const", "using_def", "cpp_include", "raw_cpp_top", "namespace_def", ...OPERATOR_DEFS, "concept_def", "concept_req_def", ...TEMPLATE_FUNCS]);
 const TYPE_HELP = "int, unsigned, long long, float, double, bool, char, string, 作った構造体やクラスの名前, list<型>, array<型, 大きさ>, dict<型, 型> が使えます";
 
@@ -173,6 +173,11 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
   });
   const innerEnums: Inner[] = [], innerUsings: Inner[] = [];
   const innerTypes = new Map<string, string[]>(); // クラス -> 中の型の名前 (Outer::Inner の形)
+  // using で付けた別名なら、元の型
+  const unalias = (t: string | null, n = 0): string | null => {
+    const id = t && n < 9 ? /^[\p{L}_][\p{L}\p{N}_:]*#([^\s<>#]+)$/u.exec(t)?.[1] : undefined, u = id ? usingBlocks.find((b) => b.id === id) ?? innerUsings.find((x) => x.b.id === id)?.b : undefined;
+    return u ? unalias(resolveType(litOf(u, "type"), structs), n + 1) : t;
+  };
   const kindOf = (b: Blk) => (/struct/.test(b.def) ? "構造体" : /union/.test(b.def) ? "union" : /enum/.test(b.def) ? "enum" : /using/.test(b.def) ? "型の別名" : "クラス");
   function addInner(x: Blk, outer: string, access: string): void {
     const n = litOf(x, "name"), key = `${outer}::${n}`;
@@ -243,6 +248,11 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
       for (let o: string | undefined = key; o; o = classes.get(o)?.outer) outs.unshift(o);
       for (const o of outs) for (const c of chainOf(o)) for (const full of innerTypes.get(c) ?? []) {
         for (const [k, id] of saved) if (k === full || k.startsWith(`${full}::`)) { const s = lastName(full) + k.slice(full.length); structs.set(s, id); alias.set(s, k); }
+      }
+      for (const o of outs) for (const c of chainOf(o)) for (const { x } of classes.get(c)?.members ?? []) { // static const int N = 8; は、配列の大きさに使える
+        if (x.def !== "decl_static" || !/^const(expr)?\s/.test(litOf(x, "type"))) continue;
+        const v = constValue(litOf(x, "value"), structs);
+        if (v !== null) structs.set(`=${litOf(x, "name")}`, String(v)); else structs.delete(`=${litOf(x, "name")}`);
       }
       f();
     };
@@ -383,7 +393,8 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
   }
   // 名前 -> 名前#ID
   function rewrite(source: string, scope: Scope, blockId: string): string {
-    const text = normalizeText(source).replace(/;\s*$/, ""); // 最後の ; は要らない
+    let text = normalizeText(source).replace(/;\s*$/, ""); // 最後の ; は要らない
+    if (text.includes("string_view")) text = text.split(QUOTED).map((p, i) => (i % 2 ? p : p.replace(/\bstring_view(?=\s*(\(|\{|::))/g, "string"))).join(""); // string_view は string として扱う
     let o = "";
     let i = 0;
     const n = text.length;
@@ -605,7 +616,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
         if (a) { push(`${use(name, funcs.get(name)!)}::${a}`); continue; }
       }
       if (name === "numeric_limits" && next === "<" && !mine) { // numeric_limits<int>::max()
-        const k = skipWs(j), end = matching(text, k), t = resolveType(text.slice(k + 1, end), structs), tail = /^\s*::\s*(\w+)/.exec(text.slice(end + 1));
+        const k = skipWs(j), end = matching(text, k), t = unalias(resolveType(text.slice(k + 1, end), structs)), tail = /^\s*::\s*(\w+)/.exec(text.slice(end + 1));
         const cpp: Record<string, string> = { int: "int", unsigned: "unsigned int", long: "long long", ulong: "unsigned long long", float: "float", double: "double", char: "char", short: "short" };
         if (t && cpp[t] && tail) { j = end + 1 + tail[0].length; push(`rawx<${t}> "std::numeric_limits<${cpp[t]}>::${tail[1]}"`); continue; }
       }
@@ -783,7 +794,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
     const at = k + m[0].length - 1, e3 = matching(text, at);
     if (e3 < 0) { err(blockId, "ラムダの { } が閉じていません"); return null; }
     const inits: { name: string; id: string; ir: string }[] = [], cap = captureList(text.slice(i + 1, e1), scope, blockId, inits);
-    const pr = parseParams(ptext, autoTypes());
+    const pr = parseParams(ptext, autoTypes(), "unused_");
     if (pr.error) err(blockId, pr.error);
     let ret = "";
     if (m[2]) { const r = m[2].trim() === "void" ? "void" : resolveType(m[2], structs); if (!r) err(blockId, `ラムダの返す型「${m[2]}」が不正です`); else ret = ` -> ${r}`; }
@@ -886,7 +897,9 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
         return;
       }
       if (eatWord("switch")) {
-        res.push(`switch ${rw(paren())} {`);
+        const h = parts(paren(), ";"), init = h.length === 2; // switch (int r = f(); r)
+        if (init) { scope.push(); res.push("scope {"); simple(h[0]); }
+        res.push(`switch ${rw(h[init ? 1 : 0])} {`);
         ws();
         if (s[i] === "{") i++;
         ws();
@@ -904,6 +917,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
         }
         i++;
         res.push("}");
+        if (init) { scope.pop(); res.push("}"); }
         return;
       }
       if (eatWord("try")) {
@@ -946,7 +960,9 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
   const markOf = (t: string): string => (/^&\s*&/.test(t) ? "rref " : /^[&*]/.exec(t)?.[0] ?? "");
   // 範囲 for の変数の前に書いた型。中身と違う型 (vector<int> を double で受けるなど) のときに、型検査が使う
   const ITEM_TYPE = /^(const\s+)?[\p{L}_][\p{L}\p{N}_:<>, ]*?(?=[&*\s]\s*[&*]?\s*[\p{L}_][\p{L}\p{N}_]*$)/u;
+  const CHARS = /^\s*const\s+char\s*\*\s*(?=[\p{L}_][\p{L}\p{N}_]*\s*$)/u; // for (const char* s : …)
   function itemType(text: string, mark: string): string {
+    if (CHARS.test(text)) return `: ${resolveType("const char*", autoTypes())}`;
     const m = ITEM_TYPE.exec(text);
     if (!m || (mark && mark !== "&") || /^\s*\*/.test(text.slice(m[0].length))) return ""; // int*& p は、中身の型のままでよい
     const t = resolveType(m[0].slice(m[1]?.length ?? 0).trim(), autoTypes());
@@ -962,7 +978,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
     }
     const kv = /^(?:const\s+)?(?:auto\s*)?&{0,2}\s*\[\s*([^\],]+?)\s*,\s*([^\],]+?)\s*\]$/u.exec(text);
     if (kv && IDENT.test(kv[1]) && IDENT.test(kv[2])) return { mark: /&\s*\[/.test(text) ? "" : "=", vars: [kv[1], kv[2]].map((name) => ({ name, id: `${blockId}_x${textN++}` })) };
-    const raw = text.replace(ITEM_TYPE, "").trim().replace(/^\*\s*&/, "&");
+    const raw = text.replace(CHARS, "").replace(ITEM_TYPE, "").trim().replace(/^\*\s*&/, "&");
     const mark = markOf(raw), name = raw.replace(/^[&*]+\s*/, "");
     if (!IDENT.test(name)) { err(blockId, `取り出す変数「${text}」が不正です`); return null; }
     return { mark, vars: [{ name, id: `${blockId}_x${textN++}` }], type: itemType(text, mark) };
@@ -1140,7 +1156,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
       case "tuple_make": { const a = argList(b, "items", scope); return a === null ? null : `make_tuple(${a})`; }
       case "dynamic_cast": { const ty = typeOk(b, litOf(b, "type"), "変換先"), v = slot(b, "value", scope, "値"); return !ty || v === null ? null : `dynamic_cast<${ty}>(${v})`; }
       case "lambda_value": {
-        const inits: { name: string; id: string; ir: string }[] = [], v = b.args.value, cap = captureList(litOf(b, "capture"), scope, b.id, inits), pr = parseParams(litOf(b, "params"), autoTypes());
+        const inits: { name: string; id: string; ir: string }[] = [], v = b.args.value, cap = captureList(litOf(b, "capture"), scope, b.id, inits), pr = parseParams(litOf(b, "params"), autoTypes(), "unused_");
         if (pr.error) { err(b.id, pr.error); return null; }
         scope.push();
         const ci = capInit(inits, scope), ps = paramList(b, pr.params, scope), r = v && has(b, "value") ? slot(b, "value", scope, "返す値") : "";
@@ -1359,7 +1375,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
           scope.pop();
           return;
         }
-        const raw = litOf(b, "name").replace(ITEM_TYPE, "").trim();
+        const raw = litOf(b, "name").replace(CHARS, "").replace(ITEM_TYPE, "").trim();
         const mark = markOf(raw), name = raw.replace(/^[&*\s]+/, "");
         const list = slot(b, "list", scope, "リスト");
         if (!goodIdent(b, name, "取り出す変数")) return;
@@ -1577,12 +1593,20 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
       const { name: fname, dims } = splitDims(x.def === "decl_array" ? `${litOf(x, "name")}[${litOf(x, "size")}]` : litOf(x, "name"));
       if (!goodIdent(x, fname, "項目")) return;
       let tt = litOf(x, "type"), cst = x.def === "decl_const" ? "const " : "";
+      const mut = /^mutable\s+/.exec(tt)?.[0]; // const のメソッドの中でも変えられる変数
+      if (mut) { tt = tt.slice(mut.length); if (cst || x.def === "decl_static" || /^const\s|&$/.test(tt)) { err(x.id, `項目「${fname}」: mutable は、const・static・参照の変数には付けられません`); return; } }
       if (/^const\s/.test(tt) && !resolveType(tt, structs)) { tt = tt.slice(5).trim(); cst = "const "; }
       let type = typeOk(x, tt, `項目「${fname}」`);
       if (type && dims.length) { type = arrayType(type, dims, structs, arrayCount(litOf(x, "value"))); if (!type) err(x.id, `配列「${fname}」の大きさは、決まった整数 (または const の定数) にしてください`); }
       if (!type) return;
-      const v = x.def !== "decl_uninit" && has(x, "value") ? slot(x, "value", globals, "最初の値") : null;
-      emit(`  ${access}${x.def === "decl_static" ? "static " : ""}${cst}${fname}#${b.id}_f${i}: ${type}${v ? ` = ${v}` : ""}`, x.id, 0);
+      const near = new Scope(); // 最初の値の中で使えるもの: グローバル変数と、クラスの static の変数・関数
+      for (const g of globals.names()) near.declare(g, globals.lookup(g)!);
+      near.push();
+      bindMembers(near, name, null);
+      const later = x.def === "decl_static" ? fields.slice(i).find((f) => f.x.def === "decl_static" && litOf(x, "value").split(QUOTED).some((p, k) => k % 2 === 0 && new RegExp(`(?<![\\p{L}\\p{N}_.:>])${litOf(f.x, "name").replace(/[^\p{L}\p{N}_].*$/u, "")}(?![\\p{L}\\p{N}_])`, "u").test(p))) : undefined;
+      if (later) { err(x.id, `項目「${fname}」の最初の値には、それより上にある static の変数だけ使えます (「${litOf(later.x, "name")}」は、まだ作られていません)`); return; }
+      const v = x.def !== "decl_uninit" && has(x, "value") ? slot(x, "value", near, "最初の値") : null;
+      emit(`  ${access}${x.def === "decl_static" ? "static " : ""}${mut ? "mutable " : ""}${cst}${fname}#${b.id}_f${i}: ${type}${v ? ` = ${v}` : ""}`, x.id, 0);
     }
   }
   for (const n of classes.keys()) emitClass(n);
@@ -1658,13 +1682,14 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
   function classMethod(owner: string, info: ClassInfo, m: Blk, access: string, name: string, op: string | undefined, ptext: string, tps: TParam[]): void {
     const sid = info.block.id;
     const isDtor = name === "dtor" && CTOR_DEFS.has(m.def), isConv = m.def.endsWith("conv_def"), short = lastName(owner);
-    if (CTOR_DEFS.has(m.def) && litOf(m, "name").replace(/^~\s*/, "") !== short) { err(m.id, `${isDtor ? "デストラクタ" : "コンストラクタ"}の名前は、クラスの名前「${short}」と同じにしてください`); return; }
+    const expl = !isDtor && CTOR_DEFS.has(m.def) && /^explicit\s/.test(litOf(m, "name")) ? "explicit " : "";
+    if (CTOR_DEFS.has(m.def) && litOf(m, "name").replace(/^~\s*|^explicit\s+/, "") !== short) { err(m.id, `${isDtor ? "デストラクタ" : "コンストラクタ"}の名前は、クラスの名前「${short}」と同じにしてください`); return; }
     if (/^(explicit\s+)?operator\s+[\p{L}_]/u.test(litOf(m, "name"))) { err(m.id, `「${litOf(m, "name")}」のような型変換の演算子は、「operator 型 ( ) const」のブロックで作ってください`); return; }
     if (op && !OPERATORS.test(op)) { err(m.id, `演算子「${op}」は使えません`); return; }
     if (!op && !CTOR_DEFS.has(m.def) && !goodIdent(m, name, "メソッド")) return;
     if (!CTOR_DEFS.has(m.def) && name === short) { err(m.id, `クラスと同じ名前「${short}」の関数は作れません。コンストラクタなら、戻り値の型がないブロックを使ってください`); return; }
     const after = (op === "++" || op === "--") && /^\s*int\s*$/.test(ptext); // operator++(int): 後ろに付ける ++
-    const pr = parseParams(isDtor || isConv ? "" : after ? "int after" : ptext, structs);
+    const pr = parseParams(isDtor || isConv ? "" : after ? "int after" : ptext, structs, m.def.endsWith("_auto_def") || m.def.startsWith("pure_virtual"));
     if (pr.error) { err(m.id, pr.error); return; }
     const ret = CTOR_DEFS.has(m.def) ? null : isConv ? typeOk(m, litOf(m, "type"), "変える先") ?? undefined : retOf(m, litOf(m, "ret"));
     if (ret === undefined) return;
@@ -1708,7 +1733,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
       if (list.length) sup = ` init [${list.join(", ")}]`;
     }
     const mod = { virtual_method_def: "virtual ", override_method_def: "override ", pure_virtual_def: "virtual ", virtual_const_def: "virtual ", override_const_def: "override ", pure_virtual_const_def: "virtual ", method_static_def: "static ", method_tmpl_static_def: "static " }[m.def] ?? `${mods[4] ? "override " : ""}${mods[2] ? (mods[2] === "&" ? "onlv " : "onrv ") : ""}${mods[3] || m.def === "ctor_move_def" ? "noexcept " : ""}`;
-    const head = `${tparamText(m, tps, req)}${op ? `operator ${JSON.stringify(op)} ` : ""}${access}${isConv ? `${m.def === "explicit_conv_def" ? "explicit " : ""}conv ` : mod}func ${owner}__${name}#${m.id}(${ps.join(", ")})${sup}${ret ? ` -> ${ret}` : ""}`;
+    const head = `${tparamText(m, tps, req)}${op ? `operator ${JSON.stringify(op)} ` : ""}${access}${isConv ? `${m.def === "explicit_conv_def" ? "explicit " : ""}conv ` : expl + mod}func ${owner}__${name}#${m.id}(${ps.join(", ")})${sup}${ret ? ` -> ${ret}` : ""}`;
     if (auto) { emit(`${head} ${mods[5]}`, m.id, 0); return; }
     if (m.def.startsWith("pure_virtual")) { emit(`${head} abstract`, m.id, 0); return; }
     emit(`${head} {`, m.id, 0);
@@ -1744,7 +1769,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
     const op = litOf(u, "op").replace(/^operator\s*/, "").replace(/\s+/g, "");
     if (!OPERATORS.test(op)) { err(u.id, `演算子「${op}」は使えません (+ - * / % == != < <= > >= += -= *= /= [ ] ( ) などが使えます)`); continue; }
     const tps = tparamsOf(u);
-    if (tps.length && ["[]", "()", "="].includes(op)) { err(u.id, `template の operator ${op} は、クラスの中に「template < > … operator ${op}」のメソッドとして作ってください`); continue; }
+    if (tps.length && ["[]", "()", "=", "->"].includes(op)) { err(u.id, `template の operator ${op} は、クラスの中に「template < > … operator ${op}」のメソッドとして作ってください`); continue; }
     withTParams(u, tps, () => {
     const pr = parseParams(litOf(u, "params"), structs), ret = retOf(u, litOf(u, "ret"));
     if (pr.error) { err(u.id, pr.error); return; }
@@ -1752,8 +1777,8 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
     const scope = newScope();
     declareN(u, tps, scope);
     let ps: string[];
-    const unary = ["!", "~", "++", "--"].includes(op) || (["-", "*"].includes(op) && pr.params.length === 1);
-    if (["[]", "()", "="].includes(op)) { // C++ では、これらはクラスの中の関数でないといけない。左の引数を this にする
+    const unary = ["!", "~", "++", "--", "->"].includes(op) || (["-", "*"].includes(op) && pr.params.length === 1);
+    if (["[]", "()", "=", "->"].includes(op)) { // C++ では、これらはクラスの中の関数でないといけない。左の引数を this にする
       const first = pr.params[0], m = /^c?ref<(.+)>$/.exec(first?.type ?? "");
       if (!m) { err(u.id, `operator ${op} の1つ目の引数は「型& 名前」の形にしてください (例: Vec2& v, int i)`); return; }
       const thisId = `${u.id}_this`;

@@ -23,7 +23,7 @@ const CPP_TYPES: [string, string][] = [
   ["set<int>", "重複しない集まり"], ["queue<int>", "先に入れたものから出す"], ["stack<int>", "後に入れたものから出す"], ["deque<int>", "前にも後ろにも足せる"], ["priority_queue<int>", "大きい順に出す"],
   ["priority_queue<int, vector<int>, greater<int>>", "小さい順に出す"], ["pair<int, int>", "2つの値"], ["tuple<int, string, double>", "3つ以上の値"], ["optional<int>", "ないかもしれない値"],
   ["unordered_map<string, int>", "辞書 (並び順なし・速い)"], ["unordered_set<int>", "set (並び順なし・速い)"], ["multiset<int>", "同じ値も入る set"], ["vector<int>", "リスト (list と同じ)"], ["auto", "自動で決める"],
-  ["short", "小さい整数"], ["uint8_t", "0〜255"], ["const char*", "C の文字列"], ["weak_ptr<int>", "shared_ptr を見るだけ"], ["ostream&", "出力先 (cout など)"], ["stringstream", "文字列に読み書き"],
+  ["short", "小さい整数"], ["mutable int", "const のメソッドの中でも変えられる項目"], ["uint8_t", "0〜255"], ["const char*", "C の文字列"], ["weak_ptr<int>", "shared_ptr を見るだけ"], ["ostream&", "出力先 (cout など)"], ["stringstream", "文字列に読み書き"],
   ["unique_ptr<int>", "自動で消えるポインタ"], ["shared_ptr<int>", "共有できるポインタ"], ["function<int(int)>", "関数・ラムダ"],
 ];
 
@@ -69,7 +69,7 @@ const MORE: [string, string][] = [["runtime_error()", "エラーを作る"], ["I
 const MORE_ITEMS: SuggestItem[] = MORE.map(([value, hint]) => ({ value, hint, kind: "func", caret: value.endsWith("()") && !/>\(\)|^rand/.test(value) ? 1 : 0 }));
 const EXPR_WORDS: SuggestItem[] = ([["true", "正しい"], ["false", "正しくない"], ["nullptr", "どこも指していない"]] as const).map(([value, hint]) => ({ value, kind: "kw", hint }));
 
-const OPERATORS = ["+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "+=", "-=", "[]", "()", "<<", ">>", "=", "++", "--", "<=>"];
+const OPERATORS = ["+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "+=", "-=", "[]", "()", "<<", ">>", "=", "++", "--", "<=>", "->"];
 // ( ) の後ろに付ける言葉
 const MODS: [string, string][] = [["noexcept", "エラーを投げない"], ["const noexcept", "変数を変えない・エラーを投げない"], ["noexcept override", "親の関数を変える・エラーを投げない"], ["const noexcept override", "3つとも"], ["const", "クラスの変数を変えない"], ["override", "親の関数を変える"], ["const override", "親の const の関数を変える"], ["&", "変数からだけ呼べる"], ["&&", "もう使わない値からだけ呼べる"], ["const &", "変えない・値からも呼べる"], ["& noexcept", "変数からだけ・エラーを投げない"], ["&& noexcept", "もう使わない値からだけ・エラーを投げない"]];
 const AUTO_MODS: [string, string][] = [["= default", "ふつうの動きを作ってもらう"], ["= delete", "使えなくする"], ["noexcept = default", "ふつうの動き・エラーを投げない"], ["const = default", "比較の演算子を作ってもらう"]];

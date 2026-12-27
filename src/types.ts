@@ -25,9 +25,9 @@ export function typeStr(t: Type): string {
       for (; e.k === "array" && e.c; e = e.elem) dims += `[${e.size}]`;
       return `${typeStr(e)}${dims}`;
     }
-    case "dict": return `${t.hash ? "unordered_map" : "dict"}<${typeStr(t.key)}, ${typeStr(t.value)}${t.desc ? ", greater" : ""}>`;
-    case "set": return `${t.multi ? "multiset" : t.hash ? "unordered_set" : "set"}<${typeStr(t.elem)}${t.desc ? ", greater" : ""}>`;
-    case "queue": return `${t.kind === "pq" || t.kind === "pqmin" ? "priority_queue" : t.kind}<${typeStr(t.elem)}>`;
+    case "dict": return `${t.hash ? "unordered_map" : "dict"}<${typeStr(t.key)}, ${typeStr(t.value)}${t.desc ? ", greater" : t.by ? `, ${typeStr(t.by)}` : ""}>`;
+    case "set": return `${t.multi ? "multiset" : t.hash ? "unordered_set" : "set"}<${typeStr(t.elem)}${t.desc ? ", greater" : t.by ? `, ${typeStr(t.by)}` : ""}>`;
+    case "queue": return `${t.kind === "pq" || t.kind === "pqmin" ? "priority_queue" : t.kind}<${typeStr(t.elem)}${t.by ? `, vector<${typeStr(t.elem)}>, ${typeStr(t.by)}` : ""}>`;
     case "pair": return `pair<${typeStr(t.a)}, ${typeStr(t.b)}>`;
     case "tuple": return `tuple<${t.items.map(typeStr).join(", ")}>`;
     case "opt": return `optional<${typeStr(t.elem)}>`;
@@ -53,14 +53,15 @@ export function typeStr(t: Type): string {
 }
 export const isNullopt = (t: Type | null | undefined) => t?.k === "nullopt";
 export const decay = (t: Type): Type => (t.k === "ref" ? decay(t.elem) : t.k === "array" && t.c ? { k: "ptr", elem: t.elem } : t); // 値として渡すと、C の配列はポインタになる
+const sameBy = (a?: Type, b?: Type) => (a && b ? typeEq(a, b) : !a && !b);
 const allEq = (a: Type[], b: Type[]) => a.length === b.length && a.every((x, i) => typeEq(x, b[i]));
 export function typeEq(a: Type, b: Type): boolean {
   if (a.k !== b.k) return false;
   if (a.k === "list" && b.k === "list") return !!a.deque === !!b.deque && typeEq(a.elem, b.elem);
   if (a.k === "array" && b.k === "array") return !!a.c === !!b.c && a.size === b.size && typeEq(a.elem, b.elem);
-  if (a.k === "dict" && b.k === "dict") return !!a.hash === !!b.hash && !!a.desc === !!b.desc && typeEq(a.key, b.key) && typeEq(a.value, b.value);
-  if (a.k === "set" && b.k === "set") return !!a.hash === !!b.hash && !!a.desc === !!b.desc && !!a.multi === !!b.multi && typeEq(a.elem, b.elem);
-  if (a.k === "queue" && b.k === "queue") return a.kind === b.kind && typeEq(a.elem, b.elem);
+  if (a.k === "dict" && b.k === "dict") return !!a.hash === !!b.hash && !!a.desc === !!b.desc && sameBy(a.by, b.by) && typeEq(a.key, b.key) && typeEq(a.value, b.value);
+  if (a.k === "set" && b.k === "set") return !!a.hash === !!b.hash && !!a.desc === !!b.desc && !!a.multi === !!b.multi && sameBy(a.by, b.by) && typeEq(a.elem, b.elem);
+  if (a.k === "queue" && b.k === "queue") return a.kind === b.kind && sameBy(a.by, b.by) && typeEq(a.elem, b.elem);
   if (a.k === "pair" && b.k === "pair") return typeEq(a.a, b.a) && typeEq(a.b, b.b);
   if (a.k === "tuple" && b.k === "tuple") return allEq(a.items, b.items);
   if (a.k === "opt" && b.k === "opt") return typeEq(a.elem, b.elem);

@@ -414,7 +414,7 @@ add("inner_union", "c", "union $n:name {", "同じ場所を分け合う変数を
 add("inner_enum", "stack", "enum class $n:name { $n:members }", "クラスの中で使う選択肢を作ります。外からは Player::State::Idle のように書きます。", { name: "State", members: "Idle, Walk" });
 add("inner_using", "stack", "using $n:name = $t:type", "クラスの中で使う、型の別の名前を付けます。", { name: "Items", type: "vector<int>" });
 section("class", "作るとき・消えるとき");
-add("ctor_def", "c", "$n:name ( $n:params )", "コンストラクタ。オブジェクトを作るときに 1 回だけ実行されます。名前はクラス名と同じにします。", { name: "Player", params: "int hp" });
+add("ctor_def", "c", "$n:name ( $n:params )", "コンストラクタ。オブジェクトを作るときに 1 回だけ実行されます。名前はクラス名と同じにします。値 1 つで作れるなら「Player p = 10」のようにも書けて、「explicit Player」という名前にすると、それを止められます。", { name: "Player", params: "int hp" });
 add("ctor_base_def", "c", "$n:name ( $n:params ) : $n:base ( $v:superArgs )", "親クラスのコンストラクタにも値を渡すコンストラクタです。", { name: "Dog", params: "int hp", base: "Animal", superArgs: "hp" });
 add("ctor_init_def", "c", "$n:name ( $n:params ) : $n:inits", "クラスの変数に、最初の値を入れながら作るコンストラクタ。「hp(h), name(n)」のように、「変数(値)」を , で区切って並べます。親クラスも「Animal(h)」と書けます。const や & の変数は、ここで値を入れます。", { name: "Player", params: "int h", inits: "hp(h)" });
 add("ctor_move_def", "c", "$n:name ( $n:params ) noexcept : $n:inits", "ムーブコンストラクタ。std::move(a) などから作るときに実行され、相手の中身をもらいます。引数は「クラス名&& o」にします。noexcept (エラーを投げない約束) があると、vector が増えるときもコピーではなくムーブになります。", { name: "Player", params: "Player&& o", inits: "name(std::move(o.name))" });

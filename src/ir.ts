@@ -21,9 +21,9 @@ export type TypeBody =
   | { k: "short" } | { k: "ushort" } | { k: "uchar" } | { k: "schar" } // short / unsigned short / uint8_t / int8_t
   | { k: "list"; elem: Type; deque?: boolean } // vector。deque があれば std::deque
   | { k: "array"; elem: Type; size: number; c?: boolean; sizeId?: Id; sizeNm?: string } // 固定長配列 array<T, N>。c があれば C の配列 T a[N]
-  | { k: "dict"; key: Type; value: Type; hash?: boolean; desc?: boolean } // map。hash があれば unordered_map、desc は大きい順 (greater)
-  | { k: "set"; elem: Type; hash?: boolean; multi?: boolean; desc?: boolean } // set / unordered_set / multiset
-  | { k: "queue"; elem: Type; kind: "queue" | "stack" | "pq" | "pqmin" } // pq は priority_queue (大きい順)、pqmin は小さい順
+  | { k: "dict"; key: Type; value: Type; hash?: boolean; desc?: boolean; by?: Type } // by は、自分で作った並べ方 (hash なら、ハッシュ) のクラス。map。hash があれば unordered_map、desc は大きい順 (greater)
+  | { k: "set"; elem: Type; hash?: boolean; multi?: boolean; desc?: boolean; by?: Type } // set / unordered_set / multiset
+  | { k: "queue"; elem: Type; kind: "queue" | "stack" | "pq" | "pqmin"; by?: Type } // pq は priority_queue (大きい順)、pqmin は小さい順
   | { k: "pair"; a: Type; b: Type; mapEl?: boolean } // mapEl は map の中身 (pair<const K, V>)
   | { k: "tuple"; items: Type[] }
   | { k: "opt"; elem: Type } // optional<T>
@@ -56,7 +56,7 @@ export interface Con { k: "con"; name: string; id?: Id; targs: Type[] }
 export type Req = { e: Expr; ret?: Con } | { member: string; of: Type } | { need: Expr };
 
 export type ExprBody =
-  | { k: "lit"; type: Type; value: number | string | boolean }
+  | { k: "lit"; type: Type; value: number | string | boolean; big?: string } // big: 2^53 以上の整数の、正しい数字
   | Con // 型が条件に合うか (bool)
   | { k: "req"; params: Param[]; reqs: Req[] } // requires (引数) { 式; }
   | { k: "packE"; pat: Expr } // 「args...」。型検査で、数だけ展開する
@@ -66,13 +66,14 @@ export type ExprBody =
   | { k: "enumVal"; id: Id; member: string; nm?: string; ty?: Type; bid?: string }
   | { k: "field"; of: Expr; field: Id; at?: number } // at: 項目の名前の、IR の中の位置
   | { k: "index"; of: Expr; at: Expr; ro?: boolean } // vector/string は at()、map は [ ] (ro なら at())
-  | { k: "structInit"; id: Id; fields: Expr[]; ctor?: boolean; br?: boolean } // ctor があれば「クラス名(値)」= コンストラクタの呼び出し。br は、元が { } だったもの
+  | { k: "structInit"; id: Id; fields: Expr[]; ctor?: boolean; br?: boolean; il?: Type } // il は、initializer_list を受け取るコンストラクタを呼ぶときの、中身の型。 ctor があれば「クラス名(値)」= コンストラクタの呼び出し。br は、元が { } だったもの
   | { k: "op"; op: string; args: Expr[]; own?: boolean } // OPS の固定セット。own: vector や enum などに、自分で作った operator を使う
   | { k: "call"; fn: Id; args: Expr[]; targs?: Type[]; mtargs?: Type[]; at?: number; base?: Id } // base は 親クラス::関数() の親クラス。targs は f<int>(x) の < > の中。static のメソッドでは、targs がクラスの分、mtargs が関数の分
   | { k: "list"; elem: Type; items: Expr[] }
   | { k: "builtin"; name: string; args: Expr[] } // 組み込み関数 (builtins.ts)
   | { k: "nullptr" }                    // ポインタのヌル (どの ptr 型にも代入可)
-  | { k: "deref"; of: Expr }            // *p （間接参照）
+  | { k: "deref"; of: Expr; arrow?: boolean; ro?: boolean } // arrow: p->x の形、ro: 自分で作った operator が、変えられない中身を返す
+  // *p （間接参照）
   | { k: "addr"; of: Expr }             // &x （アドレス取得）
   | { k: "cast"; type: Type; of: Expr; how?: "dynamic" | "reinterpret" | "const"; fwd?: boolean; dt?: boolean } // fwd は std::forward、dt は std::forward<decltype(x)>。cast<T>(e) （明示的型変換）
   | { k: "sizeof"; type: Type }         // sizeof<T> （型のバイト数）
@@ -120,7 +121,7 @@ export type StmtBody =
   | { k: "delete"; ptr: Expr; arr?: boolean }
   | { k: "forEachKV"; copy?: boolean; keyId: Id; keyNm?: string; id: Id; nm?: string; list: Expr; body: Stmt[] } // for (auto& [k, v] : 辞書)
   | { k: "repeat"; count: Expr; body: Stmt[] } // n回繰り返す
-  | { k: "forEach"; par?: "cpu" | "gpu"; mode?: "ref" | "ptr"; rv?: boolean; id: Id; nm?: string; vt?: Type; vc?: boolean; list: Expr; elem?: Type; ro?: boolean; body: Stmt[] } // 範囲 for。vt は、変数の前に書いた型 (vc は const 付き)。中身と同じなら、型検査が消す。elem は型検査が埋める
+  | { k: "forEach"; par?: "cpu" | "gpu"; mode?: "ref" | "ptr"; rv?: boolean; id: Id; nm?: string; vt?: Type; vc?: boolean; list: Expr; elem?: Type; ro?: boolean; own?: Expr[]; body: Stmt[] } // 範囲 for。own は、自分で作ったクラスの begin() と end() を呼ぶ式。vt は、変数の前に書いた型 (vc は const 付き)。中身と同じなら、型検査が消す。elem は型検査が埋める
   | { k: "for"; par?: "cpu" | "gpu"; init: Stmt; more?: Stmt[]; cond: Expr; step: Stmt; steps?: Stmt[]; body: Stmt[] } // C型 for。init は decl、step は assign のみ。more / steps は , で並べた2つ目から
   | { k: "forever"; body: Stmt[] }
   | { k: "break" }
@@ -138,7 +139,8 @@ export type StmtBody =
   | { k: "builtinStmt"; name: string; args: Expr[] }; // 戻り値のない組み込み関数 (描画など) // 試作専用: 確認用の文字出力。描画が入ったら削除する
 export type Stmt = StmtBody & Meta;
 
-export interface FieldDef { const?: boolean; private?: boolean; protected?: boolean; static?: boolean;
+export interface FieldDef { const?: boolean; mut?: boolean; // mut: mutable
+  private?: boolean; protected?: boolean; static?: boolean;
   id: Id;
   nm: string;
   type: Type;
@@ -253,7 +255,7 @@ export interface Program {
 // 演算名 -> 引数の数。演算の型と変換規則はC++の通常の算術変換に従う。
 export const OPS: Record<string, number> = {
   add: 2, sub: 2, mul: 2, div: 2, idiv: 2, mod: 2, neg: 1,
-  eq: 2, ne: 2, lt: 2, le: 2, gt: 2, ge: 2,
+  eq: 2, ne: 2, lt: 2, le: 2, gt: 2, ge: 2, cmp: 2,
   and: 2, or: 2, not: 1,
   bitAnd: 2, bitOr: 2, bitXor: 2, bitNot: 1, shl: 2, shr: 2,
   len: 1, paren: 1,

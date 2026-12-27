@@ -884,5 +884,57 @@ E("外演算子: 型が合わない", "", (b, t, m) => { t(box(b)); t(O(b, "type
 E("外演算子: 中身の間違い", "T = ", (b, t, m) => { t(box(b)); t(O(b, "typename T", "Box<T>", "+", "const Box<T>& a, const Box<T>& b", R(b, "Box<T>(a.v * b.v)"))); m(C(b, 'Box<string> a("1"); cout << (a + a).v << endl;')); });
 E("外演算子: [] はクラスの中", "クラスの中に", (b, t, m) => { t(box(b)); t(O(b, "typename T", "T", "[]", "Box<T>& b, int i", R(b, "b.v"))); m(P(b, "1")); });
 E("外演算子: 引数の数", "「左, 右」の2つ", (b, t, m) => { t(box(b)); t(O(b, "typename T", "T", "/", "Box<T>& b", R(b, "b.v"))); m(P(b, "1")); });
+// ---- 自動の型変換・explicit・範囲 for・mutable・-> ・<=>・並べ方のクラス (動くほうは tests/book.ts にも) ----
+const Yen = (b: any, name = "Yen") => b("class_def", { name: "Yen" }, [pri(b, D(b, "int", "n", "0")), pub(b, b("ctor_init_def", { name, params: "int x", inits: "n(x)" }), K(b, "int", "get", "", R(b, "n")))]);
+T("自動の型変換: explicit でも、はっきり書けば作れる", "5 6 7", (b, t, m) => { t(Yen(b, "explicit Yen")); m(C(b, 'Yen a(5); auto c = Yen(6); auto d = static_cast<Yen>(7); cout << a.get() << " " << c.get() << " " << d.get() << endl;')); }, ["explicit Yen(int x)"]);
+E("自動の型変換: explicit なら、入れられない", "入れられません", (b, t, m) => { t(Yen(b, "explicit Yen")); m(C(b, "Yen a = 5;")); });
+E("自動の型変換: 型が合わない", "入れられません", (b, t, m) => { t(Yen(b)); m(C(b, 'Yen a = "abc";')); });
+E("自動の型変換: 2 回はつながらない", "渡されています", (b, t, m) => { t(Yen(b)); t(b("struct_def", { name: "Bag" }, [D(b, "Yen", "y", "0"), b("ctor_init_def", { name: "Bag", params: "Yen a", inits: "y(a)" })])); t(...F(b, "void", "f", "Bag b")); m(C(b, "f(5);")); });
+E("自動の型変換: メソッドの演算子の左は、変わらない", "使えません", (b, t, m) => { t(b("struct_def", { name: "Yen" }, [D(b, "int", "n", "0"), b("ctor_init_def", { name: "Yen", params: "int x", inits: "n(x)" }), K(b, "Yen", "operator +", "const Yen& o", R(b, "Yen(n + o.n)"))])); m(C(b, "Yen a = 1; Yen c = 1 + a;")); });
+E("自動の型変換: 変えられる参照には、渡せない", "渡", (b, t, m) => { t(Yen(b)); t(...F(b, "void", "f", "Yen& y")); m(C(b, "f(5);")); });
+T("自動の型変換: 同じ型を受け取る関数を先に選ぶ", "int double Yen", (b, t, m) => {
+  t(Yen(b)); for (const [ty, n] of [["Yen", "Yen"], ["double", "double"]]) t(...F(b, "string", "f", `${ty} x`, R(b, `"${n}"`))); t(...F(b, "string", "f", "int x", R(b, '"int"')));
+  m(C(b, 'Yen y = 3; cout << f(1) << " " << f(1.5) << " " << f(y) << endl;'));
+});
+T("template のコンストラクタの explicit", "3", (b, t, m) => { t(b("struct_def", { name: "A" }, [D(b, "int", "n", "0"), b("ctor_tmpl_def", { tparam: "typename T", name: "explicit A", params: "T x", inits: "n(static_cast<int>(x))" })])); m(C(b, "A a(3.5); cout << a.n << endl;")); }, ["explicit A(T x)"]);
+T("mutable: const のメソッドの中で数える", "2", (b, t, m) => { t(b("class_def", { name: "A" }, [pri(b, D(b, "mutable int", "n", "0")), pub(b, K(b, "int", "hit", "", C(b, "n++;"), R(b, "n")))])); m(C(b, "const A a; a.hit(); cout << a.hit() << endl;")); }, ["mutable int n"]);
+E("mutable: const と一緒には書けない", "mutable は", (b, t, m) => { t(b("struct_def", { name: "A" }, [D(b, "mutable const int", "n", "0")])); m(P(b, "1")); });
+const Up = (b: any, it: any[], end = "It{3}") => b("class_def", { name: "Up" }, [pub(b, b("inner_struct", { name: "It" }, [D(b, "int", "v", "0"), ...it]), K(b, "It", "begin", "", R(b, "It{0}")), K(b, "It", "end", "", R(b, end)))]);
+const step = (b: any) => M(b, "It&", "operator ++", "", C(b, "v++;"), R(b, "*this")), eq = (b: any) => K(b, "bool", "operator ==", "const It& o", R(b, "v == o.v")), star = (b: any) => K(b, "int", "operator *", "", R(b, "v"));
+T("範囲 for: == だけを作ったイテレータ", "0 1 2 ", (b, t, m) => { t(Up(b, [star(b), step(b), eq(b)])); m(C(b, 'for (int x : Up()) cout << x << " "; cout << endl;')); });
+E("範囲 for: 比べられない", "operator !=", (b, t, m) => { t(Up(b, [star(b), step(b)])); m(C(b, "for (int x : Up()) cout << x;")); });
+E("範囲 for: 進められない", "operator ++", (b, t, m) => { t(Up(b, [star(b), eq(b)])); m(C(b, "for (int x : Up()) cout << x;")); });
+E("範囲 for: 中身を取り出せない", "operator *", (b, t, m) => { t(Up(b, [step(b), eq(b)])); m(C(b, "for (int x : Up()) cout << x;")); });
+E("範囲 for: begin() のないクラス", "begin() と end()", (b, t, m) => { t(Yen(b)); m(C(b, "Yen y = 1; for (int x : y) cout << x;")); });
+E("-> を作っていないクラス", "operator ->", (b, t, m) => { t(Yen(b)); m(C(b, "Yen y = 1; cout << y->get();")); });
+T("(*p).x と p->x: * だけを作ったクラス", "4 4", (b, t, m) => { t(b("struct_def", { name: "V" }, [D(b, "int", "x", "4"), K(b, "int", "get", "", R(b, "x"))])); t(b("struct_def", { name: "P" }, [D(b, "V", "v"), M(b, "V&", "operator *", "", R(b, "v"))])); m(C(b, 'P p; cout << (*p).x << " " << (*p).get() << endl;')); });
+T("<=>: 数・文字・小数・リスト", "1 1 1 1 0", (b, _t, m) => m(C(b, 'string a = "a", c = "b"; vector<int> v{1, 2}, w{1, 3}; auto r = 3 <=> 5; cout << (r < 0) << " " << ((a <=> c) < 0) << " " << ((2.5 <=> 1.5) > 0) << " " << ((v <=> w) < 0) << " " << ((1 <=> 1) != 0) << endl;')));
+T("とても大きい整数", "18446744073709551615 9223372036854775807 -9223372036854775807 9007199254740993 18446744073709551615", (b, _t, m) => m(C(b, 'cout << 18446744073709551615ULL << " " << 9223372036854775807 << " " << -9223372036854775807 << " " << 9007199254740993LL << " " << 0xFFFFFFFFFFFFFFFF << endl;')));
+E("大きすぎる整数", "大きすぎます", (b, _t, m) => m(C(b, "cout << 18446744073709551616ULL;")));
+E("ULL の要る整数", "ULL", (b, _t, m) => m(C(b, "cout << 9223372036854775808;")));
+E("並べ方のクラス: operator () がない", "operator ()", (b, t, m) => { t(b("struct_def", { name: "Cmp" }, [D(b, "int", "k", "0")])); m(C(b, "set<int, Cmp> s;")); });
+E("並べ方のクラス: const を忘れた", "const を忘れずに", (b, t, m) => { t(b("struct_def", { name: "Cmp" }, [M(b, "bool", "operator ()", "int a, int c", R(b, "a > c"))])); m(C(b, "set<int, Cmp> s;")); });
+E("ハッシュ: == がない", "operator ==", (b, t, m) => { t(b("struct_def", { name: "Pt" }, [D(b, "int", "x", "0")])); t(b("struct_def", { name: "H" }, [K(b, "size_t", "operator ()", "const Pt& p", R(b, "p.x"))])); m(C(b, "unordered_set<Pt, H> s;")); });
+T("tie: const の変数は、比べるだけなら渡せる", "1", (b, t, m) => { t(...F(b, "bool", "less2", "const int& a, const int& c", R(b, "tie(a, c) < tie(c, a)"))); m(C(b, "cout << less2(1, 2) << endl;")); });
+E("tie: const の変数には、入れられない", "tie()", (b, _t, m) => m(C(b, "const int a = 1; int c = 0; tie(a, c) = make_pair(1, 2);")));
+// ---- initializer_list のコンストラクタ・クラスの中の定数 など (動くほうは tests/book.ts にも) ----
+const Il = (b: any, ex = "", ty = "int") => b("struct_def", { name: "Il" }, [D(b, "vector<int>", "v"), D(b, "string", "how"), b("ctor_init_def", { name: `${ex}Il`, params: `initializer_list<${ty}> l`, inits: "v(l.begin(), l.end()), how(\"並び\")" }), b("ctor_init_def", { name: `${ex}Il`, params: "int n", inits: 'v(n), how("数")' })]);
+T("initializer_list: { } は並び、( ) は数", "1並び 3数 2並び 0並び", (b, t, m) => { t(Il(b)); m(C(b, 'Il a{3}, c(3); Il d = {1, 2}; Il e({}); cout << a.v.size() << a.how << " " << c.v.size() << c.how << " " << d.v.size() << d.how << " " << e.v.size() << e.how << endl;')); });
+E("initializer_list: 型の合わない中身", "", (b, t, m) => { t(Il(b)); m(C(b, 'Il a{1, "x"};')); });
+E("initializer_list: private なら作れない", "private", (b, t, m) => { t(b("class_def", { name: "A" }, [pri(b, b("ctor_def", { name: "A", params: "initializer_list<int> l" }))])); m(C(b, "A a{1, 2};")); });
+T("クラスの中の const の数を、配列の大きさに使う", "8 6", (b, t, m) => { t(b("struct_def", { name: "A" }, [b("decl_static", { type: "const int", name: "N", value: "4" }), b("decl_static", { type: "const int", name: "M", value: "N * 2" }), D(b, "int", "a[M]"), D(b, "array<int, N>", "c"), M(b, "int", "f", "", D(b, "int", "t[N]", "{1, 2, 3}"), R(b, "t[0] + t[1] + t[2]"))])); m(C(b, "A x; cout << sizeof(x.a) / sizeof(x.a[0]) << \" \" << x.f() << endl;")); });
+E("クラスの中の const の数は、ほかのクラスでは使えない", "大きさ", (b, t, m) => { t(b("struct_def", { name: "A" }, [b("decl_static", { type: "const int", name: "N", value: "4" })])); t(b("struct_def", { name: "B" }, [D(b, "int", "a[N]")])); m(P(b, "1")); });
+T("項目の最初の値に、クラスの static を使う", "5 15 7", (b, t, m) => {
+  const st = (type: string, name: string, value: string) => b("decl_static", { type, name, value });
+  t(b("class_def", { name: "A" }, [pri(b, st("const int", "W", "10")), pub(b, D(b, "int", "x", "W / 2"), D(b, "vector<int>", "v", "vector<int>(W + x0())"), b("method_static_def", { ret: "int", name: "x0", params: "" }, [R(b, "W / 2")]))])); t(b("class_extends", { name: "B", base: "A" }, [pub(b, st("int", "k", "x0() + 2"))]));
+  m(C(b, 'B a; cout << a.x << " " << a.v.size() << " " << B::k << endl;'));
+});
+E("項目の最初の値に、下にある static は使えない", "まだ作られていません", (b, t, m) => { t(b("struct_def", { name: "A" }, [b("decl_static", { type: "const int", name: "M", value: "N * 2" }), b("decl_static", { type: "const int", name: "N", value: "4" })])); m(P(b, "1")); });
+T("ラムダ: 名前のない引数", "7 3", (b, _t, m) => m(C(b, 'int o = 7; auto f = [&](int) { return o; }; auto g = [](int, const string& s) { return s.size(); }; cout << f(1) << " " << g(1, "abc") << endl;')));
+T("関数ポインタ: &関数", "9 16", (b, t, m) => { t(...F(b, "int", "sq", "int x", R(b, "x * x"))); t(...F(b, "int", "ap", "int (*f)(int), int x", R(b, "f(x)"))); m(C(b, 'int (*p)(int) = &sq; cout << p(3) << " " << ap(&sq, 4) << endl;')); });
+T("文字列: += toupper・3 つの引数の compare・string_view", "ABC 0 4", (b, _t, m) => m(C(b, 'string t; for (char c : string("abc")) t += toupper(c); cout << t << " " << string("the cat").compare(0, 3, "the") << " " << string_view("good").size() << endl;')));
+E("文字列: += に数は足せない", "to_string", (b, _t, m) => m(C(b, 'string t = "a"; int n = 5; t += n;')));
+T("numeric_limits: using の別名", "9223372036854775807", (b, t, m) => { t(b("using_def", { name: "ll", type: "long long" })); t(b("using_def", { name: "Num", type: "ll" })); m(C(b, "cout << numeric_limits<Num>::max() << endl;")); });
+T("範囲 for: const char* で受ける", "ab2 c1 ", (b, _t, m) => m(C(b, 'for (const char* s : {"ab", "c"}) cout << s << strlen(s) << " "; cout << endl;')));
 console.log(`${good}/${n} 成功`);
 process.exit(good === n ? 0 : 1);

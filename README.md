@@ -132,6 +132,12 @@ zip でもらったときは、先に全部展開する。
 - 引数が違えば、同じ名前の関数を何個でも作れる。内側の { } では、外側と同じ名前の変数を作れる
 - クラスの中に struct・class・union・enum・using を置ける。外からは `List::Node` のように書く。名前のない union も置ける
 - 型変換の演算子: `operator int() const` と `explicit operator bool() const` のブロックがある。`if (p)` のように使える
+- 値 1 つで呼べるコンストラクタがあれば、`Money a = 30;` や `show(30)` のように、自動でその型になる。止めたいときは、コンストラクタの名前の欄に `explicit Money` と書く
+- `begin()` と `end()` のメソッドを作ったクラスは、範囲 for で回せる (`for (int x : 自分のクラス)`)。返すのは、ポインタ・リストのイテレータ・`*` と `++` と `!=` (か `==`) を作ったクラス
+- `operator ->` と `<=>` も作れる。`a <=> b` は、数や文字列どうしでも使える。変数の型に `mutable int` と書くと、const のメソッドの中でも変えられる
+- `initializer_list<int>` を受け取るコンストラクタを作ると、`Bag b{1, 2, 3}` のように、中身を並べて作れる
+- クラスの中の `static const int N = 3;` は、`char c[N][N]` のように配列の大きさに使える
+- 並べ方やハッシュのクラスを付けられる: `set<Point, Less>`、`map<string, int, ByLen>`、`unordered_map<Point, string, PointHash>`、`priority_queue<Node, vector<Node>, Cheap>`
 
 ### goto・union・template・concept
 - `goto` と、飛び先の `名前:` のブロックがある。変数を作る所を飛びこえるような、C++ で書けない飛び方はエラーになる
@@ -163,7 +169,7 @@ zip でもらったときは、先に全部展開する。
 `docs/` にある (日本語は `docs/index.html`、英語は `docs/en/`)。直すときは `home/page.html` と英語の訳 `home/en.mjs` を変えて、`node home/page.mjs` で作り直す。訳が足りないと、止まって知らせる。
 
 ### まだのもの
-- C++ では、`template <typename T> operator T()`、template のコンストラクタの `explicit`、static や virtual の関数の `noexcept`、`noexcept(条件)`。「C++ { }」のブロックに書けば使える
+- C++ では、`template <typename T> operator T()`、static や virtual の関数の `noexcept`、`noexcept(条件)`、`template <>` (決まった型のときだけ別の中身にする)、`f<N - 1>()` のような型の計算、`constexpr` の関数、関数ポインタの配列・vector、`void*`、型を書く所の `decltype(…)`、`using Base::Base` (親のコンストラクタをそのまま使う)、namespace の中のクラス、`&Person::age` (項目を指すもの)、項目の最初の値に同じクラスのほかの項目を使うこと (static は使える)。`list<int>` は `vector<int>` と同じで、つながったリスト (`std::list`) ではない。「C++ { }」のブロックに書けば使える
 - codes の本格的なエディタ (Monaco)、マイクの録音
 
 ## 試作 (IR・テキスト表現・型検査・C++生成・ステージ)
@@ -241,6 +247,7 @@ zip でもらったときは、先に全部展開する。
     node tests/all_blocks.ts                     # 全部のブロックを組んで、コンパイル・実行し、出力を比べる (g++ が必要)
     node tests/cpp_programs.ts                   # よくある C++ のプログラムをブロックで組んで動かす (g++ が必要)
     node tests/cpp_more.ts                       # goto・union・クラスの中の型・可変長 template・concept・右辺値参照 (g++ が必要)
+    node tests/book.ts                           # 教科書によくある C++ (tests/book) をブロックに組みかえて動かし、g++ で直接ビルドした答えと比べる (g++ が必要)
     node tests/three.ts                          # 3D の図形を本当にかいて、重なり・影・場所を画素で確かめる (OpenGL 3.3 が必要)
     node tests/dots.ts                           # 1 画素の四角を速くかく道が、ふつうの四角と同じ絵になるか (SDL3 の窓が一瞬開く)
     node tests/gpu_for.ts                        # CPU for と GPU for。GPU と CPU の答えを比べる (g++・SDL3・OpenGL 4.3 が必要)

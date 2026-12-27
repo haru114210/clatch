@@ -203,8 +203,8 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       case "ushort": return "unsigned short";
       case "uchar": return "std::uint8_t";
       case "schar": return "std::int8_t";
-      case "set": return `std::${t.multi ? "multiset" : t.hash ? "unordered_set" : "set"}<${cppType(t.elem)}${t.desc ? `, std::greater<${cppType(t.elem)}>` : ""}>`;
-      case "queue": return t.kind === "pq" ? `std::priority_queue<${cppType(t.elem)}>` : t.kind === "pqmin" ? `std::priority_queue<${cppType(t.elem)}, std::vector<${cppType(t.elem)}>, std::greater<${cppType(t.elem)}>>` : `std::${t.kind}<${cppType(t.elem)}>`;
+      case "set": return `std::${t.multi ? "multiset" : t.hash ? "unordered_set" : "set"}<${cppType(t.elem)}${t.desc ? `, std::greater<${cppType(t.elem)}>` : t.by ? `, ${cppType(t.by)}` : ""}>`;
+      case "queue": return t.kind === "pq" ? `std::priority_queue<${cppType(t.elem)}${t.by ? `, std::vector<${cppType(t.elem)}>, ${cppType(t.by)}` : ""}>` : t.kind === "pqmin" ? `std::priority_queue<${cppType(t.elem)}, std::vector<${cppType(t.elem)}>, std::greater<${cppType(t.elem)}>>` : `std::${t.kind}<${cppType(t.elem)}>`;
       case "pair": return `std::pair<${t.mapEl ? "const " : ""}${cppType(t.a)}, ${cppType(t.b)}>`;
       case "tuple": return `std::tuple<${typeList(t.items)}>`;
       case "pack": return t.items.map(targ).join(", ");
@@ -226,7 +226,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       case "bytes": return "std::vector<std::uint8_t>";
       case "list": return `std::${t.deque ? "deque" : "vector"}<${cppType(t.elem)}>`;
       case "array": { const n = sizeText(t); return t.c ? `${cppType(t.elem)}[${n}]` : `std::array<${cppType(t.elem)}, ${n}>`; }
-      case "dict": return `std::${t.hash ? "unordered_map" : "map"}<${cppType(t.key)}, ${cppType(t.value)}${t.desc ? `, std::greater<${cppType(t.key)}>` : ""}>`;
+      case "dict": return `std::${t.hash ? "unordered_map" : "map"}<${cppType(t.key)}, ${cppType(t.value)}${t.desc ? `, std::greater<${cppType(t.key)}>` : t.by ? `, ${cppType(t.by)}` : ""}>`;
       case "struct": if (t.args && !t.tmpl && !structs.has(t.id)) return `${need(`s:${t.id}`)}<${typeList(t.args)}>`; // T の決まっていない Box<T>
         if (structs.get(t.id)?.outer) return activeT.size && !inTemplate && t.tmpl && t.args?.some((a) => a.alias && activeT.has(a.alias)) ? innerOfT(t) : structName(t.id); return t.tmpl && t.args && (t.id !== inTemplate || otherT(t)) ? `${need(`s:${t.tmpl}`)}<${t.args.map(targ).join(", ")}>` : structName(t.id);
       case "enum": return enumName(t.id);
@@ -309,6 +309,8 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     if (e.k === "arr" && (to.k === "pair" || (to.k === "array" && to.c)) && typeEq(e.type, to)) return `{${arrItems(e)}}`; // map や配列の中の { } には、型の名前を付けない
     return ex(e);
   }
+  // (*p).x を p->x と書いてよいか。自分で作った operator * のクラスは、-> と書いたときだけ
+  const arrowed = (e: Expr): e is Expr & { k: "deref" } => e.k === "deref" && (!!e.arrow || e.of.ty?.k !== "struct");
   const cstr = (s: string) => narrowString(s).slice("std::string(".length, -1);
   function arrItems(e: Expr & { k: "arr" }): string {
     const t = e.type;
@@ -389,6 +391,8 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       case "fold": return foldText(e);
       case "lit": {
         if (e.as && activeT.size && (activeT.has(e.as) || e.as.startsWith("sizeof..."))) return e.as; // template <int N> の N
+        if (e.type.k === "string" && e.ty?.k === "ptr") return cstr(e.value as string); // const char* に渡す "abc"
+        if (e.big) return e.big[0] === "-" ? `(${e.big}LL)` : `${e.hex ? `0x${BigInt(e.big).toString(16).toUpperCase()}` : e.big}${e.type.k === "ulong" ? "ULL" : "LL"}`;
         switch (e.type.k) {
           case "int": return e.hex ? `0x${(e.value as number).toString(16).toUpperCase()}` : String(e.value);
           case "uint": return `${e.hex ? `0x${(e.value as number).toString(16).toUpperCase().padStart(8, "0")}` : e.value}u`;
@@ -406,15 +410,16 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       case "enumVal": return `${enumName(e.id)}::${need(`ev:${e.id}:${e.member}`)}`;
       case "field": {
         const st = ty(e.of);
-        if (st.k === "pair" || st.k === "raw") return e.of.k === "deref" ? `${px(e.of.of)}->${e.nm ?? e.field}` : `${px(e.of)}.${e.nm ?? e.field}`;
+        if (st.k === "pair" || st.k === "raw") return arrowed(e.of) ? `${px(e.of.of)}->${e.nm ?? e.field}` : `${px(e.of)}.${e.nm ?? e.field}`;
         if (st.k !== "struct") throw new Error("内部エラー: 項目アクセスの対象が構造体ではありません");
-        if (e.of.k === "deref") return `${px(e.of.of)}->${fieldName(st.id, e.field, e.nm)}`;
+        if (arrowed(e.of)) return `${px(e.of.of)}->${fieldName(st.id, e.field, e.nm)}`;
         if (isThis(e.of)) return thisName(st.id, e.field, e.nm);
         return `${px(e.of)}.${fieldName(st.id, e.field, e.nm)}`;
       }
       case "structInit": {
         const s = structs.get(e.id);
         if (!s) throw new Error(`内部エラー: 構造体がありません (${e.id})`);
+        if (e.il) return `${structName(e.id)}{${e.fields.map((v) => braceItem(v, e.il!)).join(", ")}}`;
         if (e.ctor && e.br && e.fields.filter(acts).length > 1) return `${structName(e.id)}{${ctorText(e.fields)}}`; // { } の中は、左から順に計算する。( ) は、順番が決まっていない
         if (e.ctor) return `${structName(e.id)}(${ctorText(e.fields, { k: "struct", id: e.id })})`;
         const own = aggFields(s);
@@ -445,7 +450,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       case "rawx": return `${e.name}${e.targs ? `<${typeList(e.targs)}>` : ""}${e.args ? `(${e.args.map((a) => (/printf$|^std::(system|atoi|atof|strlen|strcmp|puts)$/.test(e.name) && a.ty?.k === "string" && a.k !== "lit" ? `${px(a)}.c_str()` : rawArg(a))).join(", ")})` : ""}`;
       case "sizeof": return `static_cast<int>(sizeof(${cppType(e.type)}))`;
       case "rawCppExpr": return `(${e.code})`;
-      case "deref": return `(*${ex(e.of)})`;
+      case "deref": return e.arrow && e.of.ty?.k === "struct" ? `(*${px(e.of)}.operator->())` : `(*${ex(e.of)})`;
       case "incdec": if (e.of.ty?.k === "struct" && !e.prefix && !e.post) return `${e.op}${ex(e.of)}`; return e.prefix ? `${e.op}${ex(e.of)}` : `${ex(e.of)}${e.op}`;
       case "arr": if (!e.items.length && e.type.k === "ptr" && !e.type.smart) return `static_cast<${cppType(e.type)}>(nullptr)`; return e.type.k === "array" && e.type.c ? `{${arrItems(e)}}` : `${cppType(e.type)}{${arrItems(e)}}`;
       case "make": {
@@ -534,7 +539,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     const rest = fileOf(f.owner) && f.nm.endsWith("__open") ? ctorText(args.slice(1), { k: "struct", id: f.owner! }) : f.tparams ? args.slice(1).map(ex).join(", ") : argText(args.slice(1), f.params.slice(1));
     const o = args[0], up = base ? `${structName(base)}::` : "";
     if (up && isThis(o)) return `${up}${fn}(${rest})`;
-    if (o.k === "deref") return `${px(o.of)}->${word}${fn}(${rest})`;
+    if (arrowed(o)) return `${px(o.of)}->${word}${fn}(${rest})`;
     if (isThis(o)) return `${inTemplate || scopeStack.some((x) => x.has(fnName(f.id))) ? `this->${word}` : ""}${fn}(${rest})`;
     return `${px(o)}.${word}${fn}(${rest})`;
   }
@@ -550,14 +555,14 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
   }
   function cmText(e: Expr & { k: "cm" }, bid: string): string {
     const t = ty(e.of);
-    const o = e.of.k === "deref" ? `(*${ex(e.of.of)})` : px(e.of);
-    if (t.k === "raw") return `${e.of.k === "deref" ? `${px(e.of.of)}->` : `${o}.`}${e.name}(${e.args.map(rawArg).join(", ")})`;
+    const o = e.of.k === "deref" ? ex(e.of) : px(e.of);
+    if (t.k === "raw") return `${arrowed(e.of) ? `${px(e.of.of)}->` : `${o}.`}${e.name}(${e.args.map(rawArg).join(", ")})`;
     const m = [methodsOf(t)![e.name]].flat()[e.mi ?? 0];
     if (m.make) return m.cpp(o, [e.args.length === 1 && e.args[0].ty && !isArithmetic(e.args[0].ty) ? ex(e.args[0]) : e.args.map((a) => (m.make && e.args.length === 1 ? conv(a, m.make) : ex(a))).join(", ")], bid);
     const args = e.args.map((a, i) => conv(a, strip(m.args[i])));
     if (rapid && !activeT.size && e.name === "insert" && t.k === "list" && !(t as { deque?: boolean }).deque && args.length === 2 && ty(e.args[0]).k !== "int" && !m.range && m.args[1] === t.elem) return `rt_put(${o}, ${args.join(", ")})`; // 後ろをずらすのが速い
     const text = m.cpp(o, args, bid);
-    return e.of.k === "deref" && text.startsWith(`${o}.`) ? `${px(e.of.of)}->${text.slice(o.length + 1)}` : text; // (*p).size() は p->size()
+    return arrowed(e.of) && text.startsWith(`${o}.`) ? `${px(e.of.of)}->${text.slice(o.length + 1)}` : text; // (*p).size() は p->size()
   }
   function callvText(e: Expr & { k: "callv" }): string {
     const t = ty(e.fn);
@@ -717,6 +722,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
         const side = (x: Expr) => (raw && x.ty?.k === "ptr" && x.ty.smart ? `${px(x)}.get()` : beside(x, x === a[0] ? a[1] : a[0]));
         return `(${side(a[0])} ${sym} ${side(a[1])})`;
       }
+      case "cmp": return `(${beside(a[0], a[1])} <=> ${beside(a[1], a[0])})`;
       case "and": return `(${ex(a[0])} && ${ex(a[1])})`;
       case "or": return `(${ex(a[0])} || ${ex(a[1])})`;
       case "not": return `(!${px(a[0])})`;
@@ -973,11 +979,13 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
   // 中のブロックまで全部、失敗しない (リストの番号は、あってもよい) か
   const smooth = (l: Stmt[]): boolean => l.every((x) => x.k === "if" ? !x.ct && calm([x.cond], true) && smooth(x.then) && smooth(x.else ?? []) : x.k === "scope" ? smooth(x.body)
     : x.k === "for" ? !x.par && calm([x.init, x.more, x.cond, x.step, x.steps], true) && smooth(x.body) : x.k === "while" || x.k === "doWhile" ? calm([x.cond], true) && smooth(x.body) : x.k === "repeat" ? calm([x.count], true) && smooth(x.body) : calm([x], true));
+  // 自分で作った operator * -> ++ [] を呼ぶかもしれない式か
+  const onClass = (o: Stmt | Expr): boolean => (o.k === "deref" || o.k === "incdec" || o.k === "index") && strip(ty(o.of)).k === "struct";
   // ほかの関数や、入力待ちなどに行くか。その間に「止める」が押されるかもしれない
   function visits(x: unknown): boolean {
     let yes = false;
     nodes(x, (o) => {
-      if (["call", "callStmt", "callv", "rawx", "structInit", "make", "delete", "lam", "throw"].includes(o.k) || (o.k === "decl" && o.type.k === "struct") || (o.k === "op" && (o.own || o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k))))
+      if (["call", "callStmt", "callv", "rawx", "structInit", "make", "delete", "lam", "throw"].includes(o.k) || (o.k === "decl" && o.type.k === "struct") || (o.k === "op" && (o.own || o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k)))) || onClass(o)
         || (o.k === "generic" && !calm([o], true)) || ((o.k === "builtin" || o.k === "builtinStmt") && !SAFE.has(o.name)) || (["assign", "asg"].includes(o.k) && (!!(o as Stmt & { k: "assign" }).own || ty((o as Stmt & { k: "assign" }).target).k === "struct"))) yes = true;
     });
     return yes;
@@ -1049,7 +1057,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
       if (["append", "erase", "clear", "resize"].includes(o.k)) grow((o as Stmt & { k: "clear" }).list);
       if (o.k === "cm" && [methodsOf(ty(o.of))?.[o.name]].flat()[o.mi ?? 0]?.mut) grow(o.of);
       if (["call", "callStmt", "callv", "fnref", "rawx", "make", "delete", "lam", "lambda", "addr", "bind"].includes(o.k) || (o.k === "structInit" && o.ctor) || (o.k === "decl" && (o.type.k === "ref" || !!o.ctorArgs?.length)) || (o.k === "forEach" && !!o.mode) || o.k === "forEachKV"
-        || (o.k === "generic" && (o.it || !!GENERICS[o.name]?.mut)) || ((o.k === "builtin" || o.k === "builtinStmt") && !!BUILTINS[o.name]?.params.some((p) => p.k === "ref")) || (o.k === "op" && (o.own || o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k))))) far = true;
+        || (o.k === "generic" && (o.it || !!GENERICS[o.name]?.mut)) || ((o.k === "builtin" || o.k === "builtinStmt") && !!BUILTINS[o.name]?.params.some((p) => p.k === "ref")) || (o.k === "op" && (o.own || o.args.some((a) => ["struct", "raw"].includes(strip(ty(a)).k)))) || onClass(o)) far = true;
     });
     if (!far) for (const [id, v] of lists) {
       const mine = ownVars().has(id), name = names.get(`v:${id}`);
@@ -1225,6 +1233,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
         case "waitFrame": if (!local) return true; break;
         case "append": case "erase": case "clear": case "resize": if (it(o.list)) return true; break;
         case "assign": case "asg": if (it(o.target) || (!local && (o.own || ty(o.target).k === "struct"))) return true; break;
+        case "deref": case "incdec": case "index": if (!local && onClass(o)) return true; break;
         case "op": if (o.own && (!local || o.args.some((a) => it(a)))) return true; break;
         case "addr": if (it(o.of)) return true; break;
         case "cm": if (it(o.of) && [methodsOf(ty(o.of))?.[o.name]].flat()[o.mi ?? 0]?.mut && o.name !== "fill") return true; if (o.args.some(it) && o.name === "swap") return true; break;
@@ -1233,7 +1242,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
         case "structInit": if (!local && o.ctor) return true; break;
         case "decl": if (o.type.k === "ref" && it(o.init) || (!local && o.ctorArgs)) return true; break;
         case "bind": if (o.ref && it(o.value)) return true; break;
-        case "forEach": if (o.mode === "ref" && ty(o.list).k === "list" && typeEq((ty(o.list) as Type & { k: "list" }).elem, t)) return true; break;
+        case "forEach": if (o.own && !local) return true; if (o.mode === "ref" && ty(o.list).k === "list" && typeEq((ty(o.list) as Type & { k: "list" }).elem, t)) return true; break;
         default: break;
       }
       return Object.entries(o).some(([k, v]) => k !== "ty" && k !== "type" && hit(v, far));
@@ -1482,10 +1491,10 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
         const l = ty(s.list);
         const listText = ex(s.list);
         hide(s.id, s.nm, s.body);
-        if (["string", "set", "dict", "raw"].includes(l.k)) { // 文字列は1文字ずつ
+        if (["string", "set", "dict", "raw", "struct"].includes(l.k)) { // 文字列は1文字ずつ
           pushScope();
           const n = nameFor(`v:${s.id}`, s.nm ?? s.id, "v", s.id, curScope());
-          line(ind, `for (${s.vt ? declText(s.vt, n) : `${l.k === "string" && !s.rv ? "char" : "auto"}${s.rv ? "&&" : s.mode === "ref" ? "&" : ""} ${n}`} : ${listText}) {${turn(s)}${slotted(s.id) ? "" : see(n, s.nm)}`, s.bid);
+          line(ind, `for (${s.vt ? declText(s.vt, n) : `${s.ro ? "const " : ""}${l.k === "string" && !s.rv ? "char" : "auto"}${s.rv ? "&&" : s.mode === "ref" ? "&" : ""} ${n}`} : ${listText}) {${turn(s)}${slotted(s.id) ? "" : see(n, s.nm)}`, s.bid);
           block(s.body, in2);
           line(ind, "}");
           popScope();
@@ -1753,6 +1762,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     if (t.k === "struct") defineStruct(t.id);
     else if (t.k === "array" || t.k === "opt") byValue(t.elem);
     else if (t.k === "pair") { byValue(t.a); byValue(t.b); } else if (t.k === "tuple") t.items.forEach(byValue);
+    else if ((t.k === "set" || t.k === "dict" || t.k === "queue") && t.by) byValue(t.by);
   };
   const isVirt = (f: FuncDef) => !!(f.virtual || f.override || f.abstract);
   const hasVirt = (id: Id): boolean => prog.funcs.some((f) => ownerOf(f) === id && isVirt(f));
@@ -1855,7 +1865,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     const declLine = (f: FuncDef): string => {
       pushScope();
       const ps = params(rest(f), true);
-      const head = isCtor(f) ? `${sn}(${ps})${tail(f)}` : isDtor(f) ? `${virt ? "virtual " : ""}~${sn}()${tail(f)}`
+      const head = isCtor(f) ? `${f.explicit ? "explicit " : ""}${sn}(${ps})${tail(f)}` : isDtor(f) ? `${virt ? "virtual " : ""}~${sn}()${tail(f)}`
         : f.conv ? `${f.explicit ? "explicit " : ""}operator ${cppType(f.ret!)}()${tail(f)}`
         : `${f.static ? "static " : ""}${(f.virtual || f.abstract) && !f.override ? "virtual " : ""}${retType(f)} ${plain.get(`f:${f.id}`)}(${ps})${tail(f)}${f.override ? " override" : ""}${f.abstract ? " = 0" : ""}`;
       popScope();
@@ -1872,7 +1882,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     const only = (fs: typeof s.fields) => fs.find((f) => f.init && !f.static) ?? fs.find((f) => !f.static);
     const fieldLine = (f: (typeof s.fields)[number], zero: boolean) => {
       const fn = fieldName(id, f.id, f.nm);
-      return `  ${f.static ? "static inline " : ""}${declText(f.type, fn, f.const)}${f.init ? ` = ${conv(f.init, strip(f.type))}` : f.type.k === "ref" || !zero || needsArgs(f.type) ? "" : "{}"};${note(fn, f.nm) ? `  // ${f.nm}` : ""}`;
+      return `  ${f.static ? "static inline " : ""}${f.mut ? "mutable " : ""}${declText(f.type, fn, f.const)}${f.init ? ` = ${conv(f.init, strip(f.type))}` : f.type.k === "ref" || !zero || needsArgs(f.type) ? "" : "{}"};${note(fn, f.nm) ? `  // ${f.nm}` : ""}`;
     };
     for (const f of s.fields) {
       if (!f.un) { put(accessOf(f), fieldLine(f, !s.union || !!f.static || only(s.fields) === f)); continue; }
