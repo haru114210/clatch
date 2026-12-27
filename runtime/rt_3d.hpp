@@ -112,7 +112,7 @@ RT_PART bool rt_obj_read(const std::string& name, std::string& text) {
   text.assign(std::istreambuf_iterator<char>(in), {});
   return true;
 }
-// 1 行の 2 つ目からあと (ファイルの名前には、空白が入ることがある)。-s 1 1 のような指定があれば、最後の言葉だけ
+// 1 行の 2 つ目からあと (ファイルや材料の名前には、空白が入ることがある)。-s 1 1 のような指定があれば、最後の言葉だけ
 RT_PART std::string rt_obj_rest(const std::vector<std::string_view>& w) {
   if (w.size() < 2) return "";
   std::string s(w[1][0] == '-' ? w.back() : std::string_view(w[1].data(), static_cast<std::size_t>(w.back().data() + w.back().size() - w[1].data())));
@@ -166,12 +166,12 @@ RT_PART int rt_model_load(const std::string& name, const char* bid) {
       std::string mtl, cur;
       if (rt_obj_read(dir() + rt_obj_rest(w), mtl))
         rt_obj_lines(mtl, [&](const std::vector<std::string_view>& q) {
-          if (q[0] == "newmtl") cur = q.size() > 1 ? std::string(q[1]) : "";
+          if (q[0] == "newmtl") cur = rt_obj_rest(q);
           else if (q[0] == "Kd" && q.size() > 3) paint[cur].color = {rt_obj_num(q[1]), rt_obj_num(q[2]), rt_obj_num(q[3])};
           else if (q[0] == "map_Kd" && q.size() > 1) paint[cur].skin = rt_skin_load(dir(), rt_obj_rest(q));
         });
     } else if (w[0] == "usemtl") {
-      const auto it = w.size() > 1 ? paint.find(w[1]) : paint.end();
+      const auto it = paint.find(rt_obj_rest(w));
       now = it == paint.end() ? paint_t() : it->second;
       if (now.skin) now.color = {1, 1, 1}; // 絵があれば、絵の色のまま
     } else if (w[0] == "f") {

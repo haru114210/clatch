@@ -75,10 +75,10 @@ writeFileSync(src, cpp);
 writeFileSync(join(dir, "cube.obj"), "# 箱\r\nmtllib cube.mtl\r\nv -.5 -.5 -.5\r\nv .5 -.5 -.5\r\nv .5 .5 -.5\r\nv -.5 .5 -.5\r\nv -.5 -.5 .5\r\nv .5 -.5 .5\r\nv .5 .5 .5\r\nv -.5 .5 .5\r\nvn 0 0 -1\r\nvn -1 0 0\r\nvn 0 -1 0\r\nusemtl a\r\nf 1//2 4//2 8//2 5//2\r\nf 2 3 7 6\r\nf 1/1/3 5/1/3 6/1/3 2/1/3\r\nf 4 8 7 3\r\nf 1//1 2//1 3//1 4//1\r\nf 5/1 6/1 7/1 8/1\r\n");
 writeFileSync(join(dir, "cube.mtl"), `newmtl a\nKd 1 ${128 / 255} ${64 / 255}\n`);
 mkdirSync(join(dir, "sub"));
-const quad = "v -.5 -.5 0\nv .5 -.5 0\nv .5 .5 0\nv -.5 .5 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl m\nf 1/1 2/2 3/3 4/4\n";
-writeFileSync(join(dir, "skin.obj"), `mtllib skin.mtl\n${quad}`); writeFileSync(join(dir, "skin.mtl"), "newmtl m\nKd 0.1 0.1 0.1\nmap_Kd C:\\nai\\絵 1.png\n"); // 前の PC の場所が書いてあっても、同じフォルダから探す
+const quad = "v -.5 -.5 0\nv .5 -.5 0\nv .5 .5 0\nv -.5 .5 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl m 1\nf 1/1 2/2 3/3 4/4\n";
+writeFileSync(join(dir, "skin.obj"), `mtllib skin.mtl\n${quad}`); writeFileSync(join(dir, "skin.mtl"), "newmtl m 1\nKd 0.1 0.1 0.1\nmap_Kd C:\\nai\\絵 1.png\nnewmtl m 2\nKd 0 0 0\nmap_Kd nai.png\n"); // 前の PC の場所が書いてあっても、同じフォルダから探す
 writeFileSync(join(dir, "絵 1.png"), makePng({ w: 2, h: 2, colorType: 6, depth: 8, samples: [[255, 0, 0, 255, 0, 255, 0, 255], [0, 0, 255, 255, 9, 9, 9, 0]] }));
-writeFileSync(join(dir, "lost.obj"), `mtllib lost.mtl\n${quad}`); writeFileSync(join(dir, "lost.mtl"), "newmtl m\nKd 0 1 0\nmap_Kd -s 1 1 nai.jpg\n");
+writeFileSync(join(dir, "lost.obj"), `mtllib lost.mtl\n${quad}`); writeFileSync(join(dir, "lost.mtl"), "newmtl m 1\nKd 0 1 0\nmap_Kd -s 1 1 nai.jpg\n");
 writeFileSync(join(dir, "sub", "tri.obj"), "v -1 -1 0 1 0 0\nv 1 -1 0 0 1 0\nv 0 1 0 1 1 1\nvn 0 0 1\nf -3//1 -2//1 -1//1");
 let bad = 1;
 try {
