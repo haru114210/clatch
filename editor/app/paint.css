@@ -1,0 +1,49 @@
+/* お絵描き */
+#paint { --check: repeating-conic-gradient(#d7dee8 0% 25%, #fff 0% 50%) 50% / 16px 16px; }
+.ptBox { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ptBox button { border: 1px solid var(--line2); border-radius: 7px 0; background: var(--bg); color: var(--fg); padding: 4px 9px; white-space: nowrap; }
+.ptBox button:hover:not(:disabled) { background: var(--bg3); }
+.ptBox button:disabled { opacity: .4; cursor: default; }
+.ptBox button.primary { background: var(--pri); color: #fff; }
+.ptRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; background: var(--bg2); border-bottom: 1px solid var(--line); min-height: 40px; }
+.ptMid + .ptRow { border-top: 1px solid var(--line2); border-bottom: 0; }
+.ptBox .ptTool { display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 3px 6px; font-size: 11px; }
+.ptTool .ico { font-size: 17px; line-height: 20px; }
+.ptBox .ptTool.on { background: var(--pri); color: #fff; }
+.ptHint { color: var(--fg2); font-size: 12px; }
+.ptHint.bad { color: var(--bad); font-weight: bold; }
+.ptBox .ptSlot { display: flex; align-items: center; gap: 6px; padding: 3px 8px; }
+.ptBox .ptSlot.on { outline: 2px solid var(--accent); }
+.ptSlot i { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #94a3b8; }
+.ptSlot i.none { background: linear-gradient(to top right, transparent 46%, #dc2626 46% 54%, transparent 54%) #fff !important; }
+.ptRow input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line2); border-radius: 4px; background: none; cursor: pointer; }
+.ptPal { display: flex; flex-wrap: wrap; gap: 3px; }
+.ptBox .ptPal button { width: 22px; height: 22px; padding: 0; border-radius: 4px; border-color: var(--line2); }
+.ptBox .ptPal button.none { width: auto; padding: 0 7px; font-size: 11px; }
+.ptRange, .ptCheck { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg2); white-space: nowrap; }
+.ptRange input { width: 84px; }
+.ptRange .num { min-width: 36px; }
+.ptMid { flex: 1; min-height: 0; display: flex; }
+.ptStage { flex: 1; min-width: 0; overflow: auto; display: grid; background: var(--bg3); touch-action: none; cursor: crosshair; }
+.ptStage[data-tool=select] { cursor: default; }
+.ptStage[data-tool=none] { cursor: not-allowed; }
+.ptPaper { position: relative; place-self: center; margin: 32px; background: var(--check); box-shadow: 0 0 0 1px #94a3b8; }
+.ptPaper > * { position: absolute; left: 0; top: 0; }
+.ptGrid { pointer-events: none; background-image: linear-gradient(to right, #64748b40 1px, transparent 1px), linear-gradient(to bottom, #64748b40 1px, transparent 1px); }
+.ptOver { overflow: visible; pointer-events: none; }
+.ptSide { width: 252px; flex: none; overflow: auto; padding: 8px 10px; background: var(--bg); border-left: 1px solid var(--line2); display: flex; flex-direction: column; gap: 7px; }
+.ptSide h4 { margin: 0; color: var(--fg2); }
+.ptAdd, .ptLayerBtns { display: flex; flex-wrap: wrap; gap: 4px; }
+.ptAdd button { flex: 1; }
+.ptLayerBtns button { font-size: 12px; padding: 3px 7px; }
+.ptLayers { display: flex; flex-direction: column; gap: 3px; min-height: 34px; max-height: 210px; overflow: auto; flex: none; }
+.ptLayer { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 5px; border: 2px solid transparent; border-radius: 6px 0; background: var(--bg2); cursor: pointer; }
+.ptLayer.sel { border-color: var(--accent); background: var(--accent-bg); }
+.ptLayer .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptLayer input { flex: 1; min-width: 0; font: inherit; user-select: text; }
+.ptBox .ptLayer .eye { width: 26px; padding: 1px 0; border: 0; background: transparent; }
+.ptLayer .kind { font-size: 11px; color: var(--fg2); background: var(--bg); border-radius: 4px; padding: 1px 5px; }
+.ptCss { flex: 1; min-height: 200px; display: flex; flex-direction: column; gap: 5px; }
+.ptCss textarea { flex: 1; min-height: 160px; resize: none; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; font: 12px/1.5 Consolas, 'Cascadia Mono', monospace; tab-size: 2; white-space: pre; user-select: text; background: #0f172a; color: #e2e8f0; }
+.ptSize { position: absolute; left: 10px; bottom: 46px; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px 0; box-shadow: var(--shadow2); }
+.ptSize input[type=number] { width: 72px; padding: 4px 6px; border: 1px solid var(--line2); border-radius: 6px; font: inherit; }

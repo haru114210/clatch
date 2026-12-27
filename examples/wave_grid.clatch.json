@@ -1,0 +1,732 @@
+{
+ "version": 1,
+ "nextId": 50,
+ "scripts": [
+  {
+   "id": "s0",
+   "x": 960,
+   "y": 40,
+   "blocks": [
+    {
+     "id": "b1",
+     "def": "global_const",
+     "args": {
+      "type": {
+       "lit": "int"
+      },
+      "name": {
+       "lit": "W"
+      },
+      "value": {
+       "lit": "320"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "s1",
+   "x": 960,
+   "y": 86,
+   "blocks": [
+    {
+     "id": "b2",
+     "def": "global_const",
+     "args": {
+      "type": {
+       "lit": "int"
+      },
+      "name": {
+       "lit": "H"
+      },
+      "value": {
+       "lit": "240"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "x": 960,
+   "y": 172,
+   "blocks": [
+    {
+     "id": "b3",
+     "def": "cpp_comment",
+     "args": {
+      "text": {
+       "lit": "水面を W × H のマスに分け、マスごとに高さを持つ"
+      }
+     }
+    },
+    {
+     "id": "b4",
+     "def": "decl",
+     "args": {
+      "type": {
+       "lit": "vector<double>"
+      },
+      "name": {
+       "lit": "now"
+      },
+      "value": {
+       "lit": "vector<double>(W * H)"
+      }
+     }
+    },
+    {
+     "id": "b5",
+     "def": "decl",
+     "args": {
+      "type": {
+       "lit": "vector<double>"
+      },
+      "name": {
+       "lit": "old"
+      },
+      "value": {
+       "lit": "vector<double>(W * H)"
+      }
+     }
+    },
+    {
+     "id": "b6",
+     "def": "decl",
+     "args": {
+      "type": {
+       "lit": "vector<unsigned>"
+      },
+      "name": {
+       "lit": "pix"
+      },
+      "value": {
+       "lit": "vector<unsigned>(640 * 480)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "x": 960,
+   "y": 362,
+   "blocks": [
+    {
+     "id": "b7",
+     "def": "func_def",
+     "args": {
+      "ret": {
+       "lit": "void"
+      },
+      "name": {
+       "lit": "drop"
+      },
+      "params": {
+       "lit": "int cx, int cy, double power"
+      }
+     }
+    },
+    {
+     "id": "b8",
+     "def": "cpp_comment",
+     "args": {
+      "text": {
+       "lit": "(cx, cy) のまわりのマスを押し下げる"
+      }
+     }
+    },
+    {
+     "id": "b11",
+     "def": "for",
+     "args": {
+      "type": {
+       "lit": "int"
+      },
+      "name": {
+       "lit": "y"
+      },
+      "start": {
+       "lit": "max(1, cy - 4)"
+      },
+      "cond": {
+       "lit": "y < min(H - 1, cy + 5)"
+      },
+      "step": {
+       "lit": "y++"
+      }
+     },
+     "bodies": {
+      "body0": [
+       {
+        "id": "b10",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "start": {
+          "lit": "max(1, cx - 4)"
+         },
+         "cond": {
+          "lit": "x < min(W - 1, cx + 5)"
+         },
+         "step": {
+          "lit": "x++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b9",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "now[y * W + x]"
+            },
+            "value": {
+             "lit": "-power"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "x": 960,
+   "y": 632,
+   "blocks": [
+    {
+     "id": "b12",
+     "def": "func_def",
+     "args": {
+      "ret": {
+       "lit": "void"
+      },
+      "name": {
+       "lit": "moveWave"
+      },
+      "params": {
+       "lit": ""
+      }
+     }
+    },
+    {
+     "id": "b13",
+     "def": "cpp_comment",
+     "args": {
+      "text": {
+       "lit": "上下左右の高さから、次の高さを決める"
+      }
+     }
+    },
+    {
+     "id": "b19",
+     "def": "gpu_for",
+     "args": {
+      "type": {
+       "lit": "int"
+      },
+      "name": {
+       "lit": "i"
+      },
+      "start": {
+       "lit": "0"
+      },
+      "cond": {
+       "lit": "i < W * H"
+      },
+      "step": {
+       "lit": "i++"
+      }
+     },
+     "bodies": {
+      "body0": [
+       {
+        "id": "b14",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "value": {
+          "lit": "i % W"
+         }
+        }
+       },
+       {
+        "id": "b15",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y"
+         },
+         "value": {
+          "lit": "i / W"
+         }
+        }
+       },
+       {
+        "id": "b17",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "x == 0 || x == W - 1 || y == 0 || y == H - 1"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b16",
+           "def": "continue",
+           "args": {}
+          }
+         ]
+        }
+       },
+       {
+        "id": "b18",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "old[i]"
+         },
+         "value": {
+          "lit": "((now[i - 1] + now[i + 1] + now[i - W] + now[i + W]) / 2 - old[i]) * 0.985"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "b20",
+     "def": "swap",
+     "args": {
+      "a": {
+       "lit": "now"
+      },
+      "b": {
+       "lit": "old"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "x": 960,
+   "y": 1042,
+   "blocks": [
+    {
+     "id": "b21",
+     "def": "func_def",
+     "args": {
+      "ret": {
+       "lit": "void"
+      },
+      "name": {
+       "lit": "paintWater"
+      },
+      "params": {
+       "lit": ""
+      }
+     }
+    },
+    {
+     "id": "b22",
+     "def": "cpp_comment",
+     "args": {
+      "text": {
+       "lit": "1 マスを 2 × 2 の点でかく。左右の高さの差で明るさを変える"
+      }
+     }
+    },
+    {
+     "id": "b28",
+     "def": "gpu_for",
+     "args": {
+      "type": {
+       "lit": "int"
+      },
+      "name": {
+       "lit": "p"
+      },
+      "start": {
+       "lit": "0"
+      },
+      "cond": {
+       "lit": "p < 640 * 480"
+      },
+      "step": {
+       "lit": "p++"
+      }
+     },
+     "bodies": {
+      "body0": [
+       {
+        "id": "b23",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "value": {
+          "lit": "clamp(p % 640 / 2, 1, W - 2)"
+         }
+        }
+       },
+       {
+        "id": "b24",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y"
+         },
+         "value": {
+          "lit": "clamp(p / 640 / 2, 1, H - 2)"
+         }
+        }
+       },
+       {
+        "id": "b25",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "slope"
+         },
+         "value": {
+          "lit": "now[y * W + x - 1] - now[y * W + x + 1] + now[y * W + x - W] - now[y * W + x + W]"
+         }
+        }
+       },
+       {
+        "id": "b26",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "light"
+         },
+         "value": {
+          "lit": "clamp(0.45 + slope * 0.03, 0.0, 1.0)"
+         }
+        }
+       },
+       {
+        "id": "b27",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "pix[p]"
+         },
+         "value": {
+          "lit": "rgba(20 + light * 170, 70 + light * 170, 140 + light * 115, 255)"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "b29",
+     "def": "put_pixels",
+     "args": {
+      "list": {
+       "lit": "pix"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "x": 40,
+   "y": 40,
+   "blocks": [
+    {
+     "id": "b30",
+     "def": "main",
+     "args": {}
+    },
+    {
+     "id": "b31",
+     "def": "window_title",
+     "args": {
+      "title": {
+       "lit": "\"水面の波\""
+      }
+     }
+    },
+    {
+     "id": "b32",
+     "def": "decl",
+     "args": {
+      "type": {
+       "lit": "bool"
+      },
+      "name": {
+       "lit": "rain"
+      },
+      "value": {
+       "lit": "true"
+      }
+     }
+    },
+    {
+     "id": "b49",
+     "def": "while",
+     "args": {
+      "cond": {
+       "lit": "true"
+      }
+     },
+     "bodies": {
+      "body0": [
+       {
+        "id": "b35",
+        "def": "if",
+        "args": {
+         "cond": {
+          "blk": {
+           "id": "b33",
+           "def": "key_pressed",
+           "args": {
+            "key": {
+             "lit": "\"Space\""
+            }
+           }
+          }
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b34",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "rain"
+            },
+            "value": {
+             "lit": "!rain"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b39",
+        "def": "if",
+        "args": {
+         "cond": {
+          "blk": {
+           "id": "b36",
+           "def": "key_pressed",
+           "args": {
+            "key": {
+             "lit": "\"R\""
+            }
+           }
+          }
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b37",
+           "def": "fill",
+           "args": {
+            "list": {
+             "lit": "now"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b38",
+           "def": "fill",
+           "args": {
+            "list": {
+             "lit": "old"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b41",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "rain && frame_count() % 20 == 0"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b40",
+           "def": "call",
+           "args": {
+            "a0": {
+             "lit": "random_int(5, W - 6)"
+            },
+            "a1": {
+             "lit": "random_int(5, H - 6)"
+            },
+            "a2": {
+             "lit": "12"
+            }
+           },
+           "extra": {
+            "fid": "b7",
+            "title": "drop",
+            "argc": 3,
+            "optional": 0,
+            "labels": [
+             "cx",
+             "cy",
+             "power"
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b44",
+        "def": "if",
+        "args": {
+         "cond": {
+          "blk": {
+           "id": "b42",
+           "def": "mouse_held",
+           "args": {
+            "button": {
+             "lit": "\"left\""
+            }
+           }
+          }
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b43",
+           "def": "call",
+           "args": {
+            "a0": {
+             "lit": "mouse_x() / 2"
+            },
+            "a1": {
+             "lit": "mouse_y() / 2"
+            },
+            "a2": {
+             "lit": "4"
+            }
+           },
+           "extra": {
+            "fid": "b7",
+            "title": "drop",
+            "argc": 3,
+            "optional": 0,
+            "labels": [
+             "cx",
+             "cy",
+             "power"
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b45",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b12",
+         "title": "moveWave",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b46",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b21",
+         "title": "paintWater",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b47",
+        "def": "draw_text",
+        "args": {
+         "text": {
+          "lit": "\"ドラッグ: 波を立てる　Space: 雨を止める　R: 静かにする\""
+         },
+         "x": {
+          "lit": "12"
+         },
+         "y": {
+          "lit": "448"
+         },
+         "size": {
+          "lit": "16"
+         },
+         "color": {
+          "lit": "0xFFFFFFFF"
+         }
+        }
+       },
+       {
+        "id": "b48",
+        "def": "wait_frame",
+        "args": {}
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

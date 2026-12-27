@@ -1,0 +1,15 @@
+// 動かして確認する用。print は試作専用。
+func fib#f1(n#p1: int) -> int {
+  if n#p1 < 2 { return n#p1 }
+  return fib#f1(n#p1 - 1) + fib#f1(n#p1 - 2)
+}
+
+main {
+  print("fib(20) =")
+  print(fib#f1(20))
+  print(7 / 2)
+  print(-7 idiv 2)
+  print(-7 % 2)
+  var xs#v1: list<int> = list<int>[10, 20, 30]
+  print(xs#v1[3])
+}

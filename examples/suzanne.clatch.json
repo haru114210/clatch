@@ -1,0 +1,2874 @@
+{
+ "version": 2,
+ "activeSpriteId": "stage",
+ "sprites": [
+  {
+   "id": "stage",
+   "name": "ステージ",
+   "ws": {
+    "nextId": 226,
+    "scripts": [
+     {
+      "id": "s2",
+      "x": 922,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b1",
+        "def": "global_const",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "W"
+         },
+         "value": {
+          "lit": "640"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s4",
+      "x": 922,
+      "y": 126,
+      "blocks": [
+       {
+        "id": "b3",
+        "def": "global_const",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "H"
+         },
+         "value": {
+          "lit": "480"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s6",
+      "x": 922,
+      "y": 212,
+      "blocks": [
+       {
+        "id": "b5",
+        "def": "global_const",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "TEX"
+         },
+         "value": {
+          "lit": "256"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s8",
+      "x": 922,
+      "y": 298,
+      "blocks": [
+       {
+        "id": "b7",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Vec3"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b9",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "x"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b10",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "y"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b11",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "z"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s13",
+      "x": 922,
+      "y": 514,
+      "blocks": [
+       {
+        "id": "b12",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Corner"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b14",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "p"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b15",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "t"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b16",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "n"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s18",
+      "x": 922,
+      "y": 730,
+      "blocks": [
+       {
+        "id": "b17",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Vtx"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b19",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "x"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b20",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "y"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b21",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "iz"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b22",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "u"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b23",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "v"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b24",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "light"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s26",
+      "x": 922,
+      "y": 1054,
+      "blocks": [
+       {
+        "id": "b25",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<Vec3>"
+         },
+         "name": {
+          "lit": "positions"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b27",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<Vec3>"
+         },
+         "name": {
+          "lit": "uvs"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b28",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<Vec3>"
+         },
+         "name": {
+          "lit": "normals"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b29",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<Corner>"
+         },
+         "name": {
+          "lit": "corners"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b30",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<unsigned>"
+         },
+         "name": {
+          "lit": "texture"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b31",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<unsigned>"
+         },
+         "name": {
+          "lit": "frame"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b32",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<double>"
+         },
+         "name": {
+          "lit": "zbuf"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s34",
+      "x": 1260,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b33",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "fixIndex"
+         },
+         "params": {
+          "lit": "string s, int count"
+         }
+        }
+       },
+       {
+        "id": "b35",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "s.empty()"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b36",
+           "def": "return",
+           "args": {
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b37",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "i"
+         },
+         "value": {
+          "lit": "stoi(s)"
+         }
+        }
+       },
+       {
+        "id": "b38",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "i < 0 ? count + i + 1 : i"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s40",
+      "x": 1260,
+      "y": 316,
+      "blocks": [
+       {
+        "id": "b39",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Corner"
+         },
+         "name": {
+          "lit": "parseCorner"
+         },
+         "params": {
+          "lit": "string s"
+         }
+        }
+       },
+       {
+        "id": "b41",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "f の 1 つ分「位置/UV/法線」を読む"
+         }
+        }
+       },
+       {
+        "id": "b42",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<string>"
+         },
+         "name": {
+          "lit": "part"
+         },
+         "value": {
+          "lit": "str_split(s, \"/\")"
+         }
+        }
+       },
+       {
+        "id": "b43",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Corner"
+         },
+         "name": {
+          "lit": "c"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b44",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "c.p"
+         },
+         "value": {
+          "lit": "fixIndex(part[0], positions.size())"
+         }
+        }
+       },
+       {
+        "id": "b45",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "part.size() > 1"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b46",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "c.t"
+            },
+            "value": {
+             "lit": "fixIndex(part[1], uvs.size())"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b47",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "part.size() > 2"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b48",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "c.n"
+            },
+            "value": {
+             "lit": "fixIndex(part[2], normals.size())"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b49",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "c"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s51",
+      "x": 1260,
+      "y": 794,
+      "blocks": [
+       {
+        "id": "b50",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "addTriangle"
+         },
+         "params": {
+          "lit": "Corner a, Corner b, Corner c"
+         }
+        }
+       },
+       {
+        "id": "b52",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "a.n == 0 || b.n == 0 || c.n == 0"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b53",
+           "def": "cpp_comment",
+           "args": {
+            "text": {
+             "lit": "法線がないファイルでは、面の向きから作る"
+            }
+           }
+          },
+          {
+           "id": "b54",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "p"
+            },
+            "value": {
+             "lit": "positions[a.p - 1]"
+            }
+           }
+          },
+          {
+           "id": "b55",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "q"
+            },
+            "value": {
+             "lit": "positions[b.p - 1]"
+            }
+           }
+          },
+          {
+           "id": "b56",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "r"
+            },
+            "value": {
+             "lit": "positions[c.p - 1]"
+            }
+           }
+          },
+          {
+           "id": "b57",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "n"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b58",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "n.x"
+            },
+            "value": {
+             "lit": "(q.y - p.y) * (r.z - p.z) - (q.z - p.z) * (r.y - p.y)"
+            }
+           }
+          },
+          {
+           "id": "b59",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "n.y"
+            },
+            "value": {
+             "lit": "(q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z)"
+            }
+           }
+          },
+          {
+           "id": "b60",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "n.z"
+            },
+            "value": {
+             "lit": "(q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)"
+            }
+           }
+          },
+          {
+           "id": "b61",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "len"
+            },
+            "value": {
+             "lit": "max(1e-12, sqrt(n.x * n.x + n.y * n.y + n.z * n.z))"
+            }
+           }
+          },
+          {
+           "id": "b62",
+           "def": "list_append",
+           "args": {
+            "list": {
+             "lit": "normals"
+            },
+            "value": {
+             "lit": "Vec3{n.x / len, n.y / len, n.z / len}"
+            }
+           }
+          },
+          {
+           "id": "b63",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "a.n"
+            },
+            "value": {
+             "lit": "normals.size()"
+            }
+           }
+          },
+          {
+           "id": "b64",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "b.n"
+            },
+            "value": {
+             "lit": "normals.size()"
+            }
+           }
+          },
+          {
+           "id": "b65",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "c.n"
+            },
+            "value": {
+             "lit": "normals.size()"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b66",
+        "def": "list_append",
+        "args": {
+         "list": {
+          "lit": "corners"
+         },
+         "value": {
+          "lit": "a"
+         }
+        }
+       },
+       {
+        "id": "b67",
+        "def": "list_append",
+        "args": {
+         "list": {
+          "lit": "corners"
+         },
+         "value": {
+          "lit": "b"
+         }
+        }
+       },
+       {
+        "id": "b68",
+        "def": "list_append",
+        "args": {
+         "list": {
+          "lit": "corners"
+         },
+         "value": {
+          "lit": "c"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s70",
+      "x": 1260,
+      "y": 1538,
+      "blocks": [
+       {
+        "id": "b69",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "loadObj"
+         },
+         "params": {
+          "lit": "string path"
+         }
+        }
+       },
+       {
+        "id": "b71",
+        "def": "cpp_line",
+        "args": {
+         "line": {
+          "lit": "istringstream file(read_text_file(path))"
+         }
+        }
+       },
+       {
+        "id": "b72",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "string"
+         },
+         "name": {
+          "lit": "line"
+         },
+         "value": {
+          "lit": "\"\""
+         }
+        }
+       },
+       {
+        "id": "b73",
+        "def": "while",
+        "args": {
+         "cond": {
+          "lit": "getline(file, line)"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b74",
+           "def": "cpp_line",
+           "args": {
+            "line": {
+             "lit": "istringstream in(line)"
+            }
+           }
+          },
+          {
+           "id": "b75",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "string"
+            },
+            "name": {
+             "lit": "kind"
+            },
+            "value": {
+             "lit": "\"\""
+            }
+           }
+          },
+          {
+           "id": "b76",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "p"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b77",
+           "def": "cpp_line",
+           "args": {
+            "line": {
+             "lit": "in >> kind"
+            }
+           }
+          },
+          {
+           "id": "b78",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "kind == \"v\""
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b79",
+              "def": "cpp_line",
+              "args": {
+               "line": {
+                "lit": "in >> p.x >> p.y >> p.z"
+               }
+              }
+             },
+             {
+              "id": "b80",
+              "def": "list_append",
+              "args": {
+               "list": {
+                "lit": "positions"
+               },
+               "value": {
+                "lit": "p"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b81",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "kind == \"vt\""
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b82",
+              "def": "cpp_line",
+              "args": {
+               "line": {
+                "lit": "in >> p.x >> p.y"
+               }
+              }
+             },
+             {
+              "id": "b83",
+              "def": "list_append",
+              "args": {
+               "list": {
+                "lit": "uvs"
+               },
+               "value": {
+                "lit": "p"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b84",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "kind == \"vn\""
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b85",
+              "def": "cpp_line",
+              "args": {
+               "line": {
+                "lit": "in >> p.x >> p.y >> p.z"
+               }
+              }
+             },
+             {
+              "id": "b86",
+              "def": "list_append",
+              "args": {
+               "list": {
+                "lit": "normals"
+               },
+               "value": {
+                "lit": "p"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b87",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "kind == \"f\""
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b88",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "list<Corner>"
+               },
+               "name": {
+                "lit": "face"
+               },
+               "value": {
+                "lit": ""
+               }
+              }
+             },
+             {
+              "id": "b89",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "string"
+               },
+               "name": {
+                "lit": "s"
+               },
+               "value": {
+                "lit": "\"\""
+               }
+              }
+             },
+             {
+              "id": "b90",
+              "def": "while",
+              "args": {
+               "cond": {
+                "lit": "in >> s"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b91",
+                 "def": "list_append",
+                 "args": {
+                  "list": {
+                   "lit": "face"
+                  },
+                  "value": {
+                   "lit": "parseCorner(s)"
+                  }
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "id": "b92",
+              "def": "cpp_comment",
+              "args": {
+               "text": {
+                "lit": "四角形以上の面は、扇の形に三角形へ分ける"
+               }
+              }
+             },
+             {
+              "id": "b93",
+              "def": "for",
+              "args": {
+               "type": {
+                "lit": "int"
+               },
+               "name": {
+                "lit": "i"
+               },
+               "start": {
+                "lit": "2"
+               },
+               "cond": {
+                "lit": "i < face.size()"
+               },
+               "step": {
+                "lit": "i++"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b94",
+                 "def": "cpp_line",
+                 "args": {
+                  "line": {
+                   "lit": "addTriangle(face[0], face[i - 1], face[i])"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s96",
+      "x": 1958,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b95",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "makeTexture"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b97",
+        "def": "list_resize",
+        "args": {
+         "list": {
+          "lit": "texture"
+         },
+         "size": {
+          "lit": "TEX * TEX"
+         }
+        }
+       },
+       {
+        "id": "b98",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y"
+         },
+         "start": {
+          "lit": "0"
+         },
+         "cond": {
+          "lit": "y < TEX"
+         },
+         "step": {
+          "lit": "y++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b99",
+           "def": "for",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "x"
+            },
+            "start": {
+             "lit": "0"
+            },
+            "cond": {
+             "lit": "x < TEX"
+            },
+            "step": {
+             "lit": "x++"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b100",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "bool"
+               },
+               "name": {
+                "lit": "dark"
+               },
+               "value": {
+                "lit": "(x / 16 + y / 16) % 2 == 0"
+               }
+              }
+             },
+             {
+              "id": "b101",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "double"
+               },
+               "name": {
+                "lit": "k"
+               },
+               "value": {
+                "lit": "dark ? 0.55 : 1.0"
+               }
+              }
+             },
+             {
+              "id": "b102",
+              "def": "if",
+              "args": {
+               "cond": {
+                "lit": "x % 64 < 2 || y % 64 < 2"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b103",
+                 "def": "set",
+                 "args": {
+                  "target": {
+                   "lit": "k"
+                  },
+                  "value": {
+                   "lit": "0.15"
+                  }
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "id": "b104",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "int"
+               },
+               "name": {
+                "lit": "r"
+               },
+               "value": {
+                "lit": "static_cast<int>((90 + 165 * x / TEX) * k)"
+               }
+              }
+             },
+             {
+              "id": "b105",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "int"
+               },
+               "name": {
+                "lit": "g"
+               },
+               "value": {
+                "lit": "static_cast<int>((230 - 130 * y / TEX) * k)"
+               }
+              }
+             },
+             {
+              "id": "b106",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "int"
+               },
+               "name": {
+                "lit": "b"
+               },
+               "value": {
+                "lit": "static_cast<int>((255 - 150 * x / TEX) * k)"
+               }
+              }
+             },
+             {
+              "id": "b107",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "texture[y * TEX + x]"
+               },
+               "value": {
+                "lit": "rgba(r, g, b, 255)"
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s109",
+      "x": 1958,
+      "y": 612,
+      "blocks": [
+       {
+        "id": "b108",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "unsigned"
+         },
+         "name": {
+          "lit": "sample"
+         },
+         "params": {
+          "lit": "double u, double v, double light"
+         }
+        }
+       },
+       {
+        "id": "b110",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "value": {
+          "lit": "static_cast<int>((u - floor(u)) * TEX) & (TEX - 1)"
+         }
+        }
+       },
+       {
+        "id": "b111",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y"
+         },
+         "value": {
+          "lit": "static_cast<int>((1 - (v - floor(v))) * TEX) & (TEX - 1)"
+         }
+        }
+       },
+       {
+        "id": "b112",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "unsigned"
+         },
+         "name": {
+          "lit": "c"
+         },
+         "value": {
+          "lit": "texture[y * TEX + x]"
+         }
+        }
+       },
+       {
+        "id": "b113",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "unsigned"
+         },
+         "name": {
+          "lit": "l"
+         },
+         "value": {
+          "lit": "static_cast<unsigned>(clamp(light, 0.0, 1.0) * 256)"
+         }
+        }
+       },
+       {
+        "id": "b114",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "unsigned"
+         },
+         "name": {
+          "lit": "r"
+         },
+         "value": {
+          "lit": "(c >> 24) * l >> 8"
+         }
+        }
+       },
+       {
+        "id": "b115",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "unsigned"
+         },
+         "name": {
+          "lit": "g"
+         },
+         "value": {
+          "lit": "(c >> 16 & 255) * l >> 8"
+         }
+        }
+       },
+       {
+        "id": "b116",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "unsigned"
+         },
+         "name": {
+          "lit": "b"
+         },
+         "value": {
+          "lit": "(c >> 8 & 255) * l >> 8"
+         }
+        }
+       },
+       {
+        "id": "b117",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "r << 24 | g << 16 | b << 8 | 255"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s119",
+      "x": 2635,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b118",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Vtx"
+         },
+         "name": {
+          "lit": "mix"
+         },
+         "params": {
+          "lit": "Vtx a, Vtx b, double t"
+         }
+        }
+       },
+       {
+        "id": "b120",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "a から b への途中 (割合 t) の頂点"
+         }
+        }
+       },
+       {
+        "id": "b121",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "a.x"
+         },
+         "value": {
+          "lit": "(b.x - a.x) * t"
+         }
+        }
+       },
+       {
+        "id": "b122",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "a.y"
+         },
+         "value": {
+          "lit": "(b.y - a.y) * t"
+         }
+        }
+       },
+       {
+        "id": "b123",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "a.iz"
+         },
+         "value": {
+          "lit": "(b.iz - a.iz) * t"
+         }
+        }
+       },
+       {
+        "id": "b124",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "a.u"
+         },
+         "value": {
+          "lit": "(b.u - a.u) * t"
+         }
+        }
+       },
+       {
+        "id": "b125",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "a.v"
+         },
+         "value": {
+          "lit": "(b.v - a.v) * t"
+         }
+        }
+       },
+       {
+        "id": "b126",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "a.light"
+         },
+         "value": {
+          "lit": "(b.light - a.light) * t"
+         }
+        }
+       },
+       {
+        "id": "b127",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "a"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s129",
+      "x": 2635,
+      "y": 438,
+      "blocks": [
+       {
+        "id": "b128",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawSpan"
+         },
+         "params": {
+          "lit": "int y, Vtx a, Vtx b"
+         }
+        }
+       },
+       {
+        "id": "b130",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "横 1 行を、左の辺から右の辺まで塗る"
+         }
+        }
+       },
+       {
+        "id": "b131",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "a.x > b.x"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b132",
+           "def": "swap",
+           "args": {
+            "a": {
+             "lit": "a"
+            },
+            "b": {
+             "lit": "b"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b133",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x0"
+         },
+         "value": {
+          "lit": "max(0, static_cast<int>(ceil(a.x - 0.5)))"
+         }
+        }
+       },
+       {
+        "id": "b134",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x1"
+         },
+         "value": {
+          "lit": "min(W, static_cast<int>(ceil(b.x - 0.5)))"
+         }
+        }
+       },
+       {
+        "id": "b135",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "x0 >= x1"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b136",
+           "def": "return",
+           "args": {
+            "value": {
+             "lit": ""
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b137",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "d"
+         },
+         "value": {
+          "lit": "1 / (b.x - a.x)"
+         }
+        }
+       },
+       {
+        "id": "b138",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vtx"
+         },
+         "name": {
+          "lit": "p"
+         },
+         "value": {
+          "lit": "mix(a, b, (x0 + 0.5 - a.x) * d)"
+         }
+        }
+       },
+       {
+        "id": "b139",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "start": {
+          "lit": "x0"
+         },
+         "cond": {
+          "lit": "x < x1"
+         },
+         "step": {
+          "lit": "x++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b140",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "i"
+            },
+            "value": {
+             "lit": "y * W + x"
+            }
+           }
+          },
+          {
+           "id": "b141",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "p.iz > zbuf[i]"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b142",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "zbuf[i]"
+               },
+               "value": {
+                "lit": "p.iz"
+               }
+              }
+             },
+             {
+              "id": "b143",
+              "def": "cpp_comment",
+              "args": {
+               "text": {
+                "lit": "1/z で割って、遠近で歪まないようにする"
+               }
+              }
+             },
+             {
+              "id": "b144",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "frame[i]"
+               },
+               "value": {
+                "lit": "sample(p.u / p.iz, p.v / p.iz, p.light / p.iz)"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b145",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "p.iz"
+            },
+            "value": {
+             "lit": "(b.iz - a.iz) * d"
+            }
+           }
+          },
+          {
+           "id": "b146",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "p.u"
+            },
+            "value": {
+             "lit": "(b.u - a.u) * d"
+            }
+           }
+          },
+          {
+           "id": "b147",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "p.v"
+            },
+            "value": {
+             "lit": "(b.v - a.v) * d"
+            }
+           }
+          },
+          {
+           "id": "b148",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "p.light"
+            },
+            "value": {
+             "lit": "(b.light - a.light) * d"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s150",
+      "x": 2635,
+      "y": 1320,
+      "blocks": [
+       {
+        "id": "b149",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawTriangle"
+         },
+         "params": {
+          "lit": "Vtx a, Vtx b, Vtx c"
+         }
+        }
+       },
+       {
+        "id": "b151",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "頂点を上から順に並べる"
+         }
+        }
+       },
+       {
+        "id": "b152",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "a.y > b.y"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b153",
+           "def": "swap",
+           "args": {
+            "a": {
+             "lit": "a"
+            },
+            "b": {
+             "lit": "b"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b154",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "b.y > c.y"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b155",
+           "def": "swap",
+           "args": {
+            "a": {
+             "lit": "b"
+            },
+            "b": {
+             "lit": "c"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b156",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "a.y > b.y"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b157",
+           "def": "swap",
+           "args": {
+            "a": {
+             "lit": "a"
+            },
+            "b": {
+             "lit": "b"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b158",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y0"
+         },
+         "value": {
+          "lit": "max(0, static_cast<int>(ceil(a.y - 0.5)))"
+         }
+        }
+       },
+       {
+        "id": "b159",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y1"
+         },
+         "value": {
+          "lit": "min(H, static_cast<int>(ceil(c.y - 0.5)))"
+         }
+        }
+       },
+       {
+        "id": "b160",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "y"
+         },
+         "start": {
+          "lit": "y0"
+         },
+         "cond": {
+          "lit": "y < y1"
+         },
+         "step": {
+          "lit": "y++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b161",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "yc"
+            },
+            "value": {
+             "lit": "y + 0.5"
+            }
+           }
+          },
+          {
+           "id": "b162",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vtx"
+            },
+            "name": {
+             "lit": "p"
+            },
+            "value": {
+             "lit": "mix(a, c, (yc - a.y) / (c.y - a.y))"
+            }
+           }
+          },
+          {
+           "id": "b163",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vtx"
+            },
+            "name": {
+             "lit": "q"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b164",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "yc < b.y"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b165",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "q"
+               },
+               "value": {
+                "lit": "mix(a, b, (yc - a.y) / (b.y - a.y))"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b166",
+           "def": "else",
+           "args": {},
+           "bodies": {
+            "body0": [
+             {
+              "id": "b167",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "q"
+               },
+               "value": {
+                "lit": "mix(b, c, (yc - b.y) / (c.y - b.y))"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b168",
+           "def": "cpp_line",
+           "args": {
+            "line": {
+             "lit": "drawSpan(y, p, q)"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s170",
+      "x": 2635,
+      "y": 2210,
+      "blocks": [
+       {
+        "id": "b169",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "rotate"
+         },
+         "params": {
+          "lit": "Vec3 p, double yaw, double pitch"
+         }
+        }
+       },
+       {
+        "id": "b171",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "value": {
+          "lit": "p.x * cos(yaw) + p.z * sin(yaw)"
+         }
+        }
+       },
+       {
+        "id": "b172",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "z"
+         },
+         "value": {
+          "lit": "p.z * cos(yaw) - p.x * sin(yaw)"
+         }
+        }
+       },
+       {
+        "id": "b173",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "Vec3{x, p.y * cos(pitch) - z * sin(pitch), p.y * sin(pitch) + z * cos(pitch)}"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s175",
+      "x": 2635,
+      "y": 2428,
+      "blocks": [
+       {
+        "id": "b174",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Vtx"
+         },
+         "name": {
+          "lit": "project"
+         },
+         "params": {
+          "lit": "Corner c, double yaw, double pitch"
+         }
+        }
+       },
+       {
+        "id": "b176",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "p"
+         },
+         "value": {
+          "lit": "rotate(positions[c.p - 1], yaw, pitch)"
+         }
+        }
+       },
+       {
+        "id": "b177",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "n"
+         },
+         "value": {
+          "lit": "rotate(normals[c.n - 1], yaw, pitch)"
+         }
+        }
+       },
+       {
+        "id": "b178",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "t"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b179",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "c.t > 0"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b180",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "t"
+            },
+            "value": {
+             "lit": "uvs[c.t - 1]"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b181",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "iz"
+         },
+         "value": {
+          "lit": "1 / (3.6 - p.z)"
+         }
+        }
+       },
+       {
+        "id": "b182",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "light"
+         },
+         "value": {
+          "lit": "0.25 + 0.75 * max(0.0, n.x * 0.4 + n.y * 0.55 + n.z * 0.73)"
+         }
+        }
+       },
+       {
+        "id": "b183",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vtx"
+         },
+         "name": {
+          "lit": "o"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b184",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "o.x"
+         },
+         "value": {
+          "lit": "W / 2 + p.x * 620 * iz"
+         }
+        }
+       },
+       {
+        "id": "b185",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "o.y"
+         },
+         "value": {
+          "lit": "H / 2 - p.y * 620 * iz"
+         }
+        }
+       },
+       {
+        "id": "b186",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "o.iz"
+         },
+         "value": {
+          "lit": "iz"
+         }
+        }
+       },
+       {
+        "id": "b187",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "o.u"
+         },
+         "value": {
+          "lit": "t.x * iz"
+         }
+        }
+       },
+       {
+        "id": "b188",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "o.v"
+         },
+         "value": {
+          "lit": "t.y * iz"
+         }
+        }
+       },
+       {
+        "id": "b189",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "o.light"
+         },
+         "value": {
+          "lit": "light * iz"
+         }
+        }
+       },
+       {
+        "id": "b190",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "o"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s192",
+      "x": 40,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b191",
+        "def": "main",
+        "args": {}
+       },
+       {
+        "id": "b193",
+        "def": "cpp_line",
+        "args": {
+         "line": {
+          "lit": "loadObj(\"suzanne.obj\")"
+         }
+        }
+       },
+       {
+        "id": "b194",
+        "def": "cpp_line",
+        "args": {
+         "line": {
+          "lit": "makeTexture()"
+         }
+        }
+       },
+       {
+        "id": "b195",
+        "def": "list_resize",
+        "args": {
+         "list": {
+          "lit": "frame"
+         },
+         "size": {
+          "lit": "W * H"
+         }
+        }
+       },
+       {
+        "id": "b196",
+        "def": "list_resize",
+        "args": {
+         "list": {
+          "lit": "zbuf"
+         },
+         "size": {
+          "lit": "W * H"
+         }
+        }
+       },
+       {
+        "id": "b197",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "yaw"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b198",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "pitch"
+         },
+         "value": {
+          "lit": "0.15"
+         }
+        }
+       },
+       {
+        "id": "b199",
+        "def": "print3",
+        "args": {
+         "a": {
+          "lit": "\"三角形の数: \""
+         },
+         "b": {
+          "lit": "corners.size() / 3"
+         },
+         "c": {
+          "lit": "\"\""
+         }
+        }
+       },
+       {
+        "id": "b200",
+        "def": "while",
+        "args": {
+         "cond": {
+          "lit": "true"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b201",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "yaw"
+            },
+            "value": {
+             "lit": "0.015"
+            }
+           }
+          },
+          {
+           "id": "b202",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b203",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Left\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b204",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "yaw"
+               },
+               "value": {
+                "lit": "-0.06"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b205",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b206",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Right\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b207",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "yaw"
+               },
+               "value": {
+                "lit": "0.045"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b208",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b209",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Up\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b210",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "pitch"
+               },
+               "value": {
+                "lit": "-0.04"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b211",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b212",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Down\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b213",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "pitch"
+               },
+               "value": {
+                "lit": "0.04"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b214",
+           "def": "fill",
+           "args": {
+            "list": {
+             "lit": "frame"
+            },
+            "value": {
+             "lit": "0x141A2EFFu"
+            }
+           }
+          },
+          {
+           "id": "b215",
+           "def": "fill",
+           "args": {
+            "list": {
+             "lit": "zbuf"
+            },
+            "value": {
+             "lit": "0.0"
+            }
+           }
+          },
+          {
+           "id": "b216",
+           "def": "for",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "i"
+            },
+            "start": {
+             "lit": "0"
+            },
+            "cond": {
+             "lit": "i < corners.size()"
+            },
+            "step": {
+             "lit": "i += 3"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b217",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "Vtx"
+               },
+               "name": {
+                "lit": "a"
+               },
+               "value": {
+                "lit": "project(corners[i], yaw, pitch)"
+               }
+              }
+             },
+             {
+              "id": "b218",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "Vtx"
+               },
+               "name": {
+                "lit": "b"
+               },
+               "value": {
+                "lit": "project(corners[i + 1], yaw, pitch)"
+               }
+              }
+             },
+             {
+              "id": "b219",
+              "def": "decl",
+              "args": {
+               "type": {
+                "lit": "Vtx"
+               },
+               "name": {
+                "lit": "c"
+               },
+               "value": {
+                "lit": "project(corners[i + 2], yaw, pitch)"
+               }
+              }
+             },
+             {
+              "id": "b220",
+              "def": "cpp_comment",
+              "args": {
+               "text": {
+                "lit": "裏を向いた面は、かかない"
+               }
+              }
+             },
+             {
+              "id": "b221",
+              "def": "if",
+              "args": {
+               "cond": {
+                "lit": "(b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b222",
+                 "def": "cpp_line",
+                 "args": {
+                  "line": {
+                   "lit": "drawTriangle(a, b, c)"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b223",
+           "def": "put_pixels",
+           "args": {
+            "list": {
+             "lit": "frame"
+            }
+           }
+          },
+          {
+           "id": "b224",
+           "def": "draw_text",
+           "args": {
+            "text": {
+             "lit": "\"スキャンライン Suzanne  ← → ↑ ↓ で回す\""
+            },
+            "x": {
+             "lit": "16"
+            },
+            "y": {
+             "lit": "14"
+            },
+            "size": {
+             "lit": "20"
+            },
+            "color": {
+             "lit": "0xE2E8F0FF"
+            }
+           }
+          },
+          {
+           "id": "b225",
+           "def": "wait_frame",
+           "args": {}
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "costumes": []
+  }
+ ]
+}

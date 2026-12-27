@@ -1,0 +1,19 @@
+{
+  "name": "clatch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ビジュアルプログラミングエディタ (試作)",
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p .",
+    "test": "node tests/runner.ts && node tests/pch.ts && node tests/fast.ts && node tests/fuzz.ts && node tests/jp_path.ts && node tests/exporter.ts && node tests/sound.ts && node tests/watch.ts && node tests/run.ts && node tests/editor_layout.ts && node tests/editor_edit.ts && node tests/paint.ts && node tests/highlight.ts && node tests/textedit.ts && node tests/editor_convert.ts && node tests/dom_smoke.ts && node tests/rename.ts && node tests/merge.ts && node tests/all_blocks.ts && node tests/cpp_programs.ts && node tests/cpp_more.ts && node tests/gpu_for.ts && node tests/three.ts"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "esbuild": "latest",
+    "typescript": "latest"
+  }
+}

@@ -1,0 +1,60 @@
+// 3D の図形 (runtime/rt_3d.hpp) を本当に画面へかいて、画素で確かめる。
+// 実行: node tests/three.ts (g++ と SDL3 と OpenGL 3.3 が必要。窓は出ない)
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const cpp = String.raw`
+#include "rt.hpp"
+typedef std::vector<std::uint32_t> Pic;
+static Pic shot() { auto& g = rt_g(); rt_backend_flush(); SDL_SetRenderTarget(g.ren, g.pen); SDL_Surface* s = SDL_RenderReadPixels(g.ren, nullptr); SDL_Surface* t = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGBA8888); Pic v; for (int y = 0; y < t->h; y++) { auto* p = reinterpret_cast<std::uint32_t*>(static_cast<char*>(t->pixels) + y * t->pitch); v.insert(v.end(), p, p + t->w); } SDL_DestroySurface(s); SDL_DestroySurface(t); SDL_SetRenderTarget(g.ren, nullptr); g.targetIsPen = false; return v; }
+static std::uint32_t at(const Pic& p, double x, double y) { return p[static_cast<std::size_t>(y) * rt_st().w + static_cast<std::size_t>(x)]; }
+static int r(std::uint32_t c) { return c >> 24; }
+static int g(std::uint32_t c) { return c >> 16 & 255; }
+static int b(std::uint32_t c) { return c >> 8 & 255; }
+static int differ(const Pic& a, const Pic& b) { int n = 0; for (std::size_t i = 0; i < a.size(); i++) n += a[i] != b[i]; return n; }
+static void ok(const char* name, bool good, std::string more = "") { std::printf("%s %s %s\n", good ? "OK" : "NG", name, good ? "" : more.c_str()); }
+static std::string hex(std::uint32_t c) { char s[16]; std::snprintf(s, sizeof s, "%08X", static_cast<unsigned>(c)); return s; }
+static double sx(double x, double y, double z) { return rt_screen3d_x(x, y, z, "b"); }
+static double sy(double x, double y, double z) { return rt_screen3d_y(x, y, z, "b"); }
+int main() {
+  rt_stage_enable(640, 480);
+  rt_camera3d(0, 6, 10, 0, 0, 0, "b");
+  rt_clear_all("b"); rt_box3d(0, 0.5, 2, 2, 1, 0.5, 0xFF0000FF, "b"); rt_box3d(0, 1, 0, 3, 2, 0.5, 0x0000FFFF, "b"); Pic a = shot();
+  rt_clear_all("b"); rt_box3d(0, 1, 0, 3, 2, 0.5, 0x0000FFFF, "b"); rt_box3d(0, 0.5, 2, 2, 1, 0.5, 0xFF0000FF, "b"); Pic c = shot();
+  ok("前後の重なりは、置く順番に関係ない", !differ(a, c), std::to_string(differ(a, c)));
+  { const auto p = at(a, sx(0, 0.5, 2.25), sy(0, 0.5, 2.25)), q = at(a, sx(0, 1.8, 0.25), sy(0, 1.8, 0.25)); ok("手前が赤、奥が青", r(p) > 90 && b(p) < 30 && b(q) > 90 && r(q) < 30, hex(p) + " " + hex(q)); }
+  ok("何もない所は、すけたまま", at(a, 5, 5) == 0, hex(at(a, 5, 5)));
+  rt_clear_all("b"); rt_light3d(1, 1, 0, "b"); rt_box3d(0, -0.5, 0, 20, 1, 20, 0xFFFFFFFF, "b"); a = shot(); rt_clear_all("b"); rt_box3d(0, -0.5, 0, 20, 1, 20, 0xFFFFFFFF, "b"); rt_box3d(0, 0.5, 0, 1, 1, 1, 0x00FF00FF, "b"); c = shot();
+  { const auto lit = at(a, sx(-1, 0, 0), sy(-1, 0, 0)), dark = at(c, sx(-1, 0, 0), sy(-1, 0, 0)), other = at(c, sx(1.2, 0, 0), sy(1.2, 0, 0)); ok("影は、光の反対側にできる", r(dark) < r(lit) - 40 && other == at(a, sx(1.2, 0, 0), sy(1.2, 0, 0)), hex(lit) + " " + hex(dark) + " " + hex(other)); }
+  rt_clear_all("b"); rt_box3d(0, -0.5, 0, 20, 1, 20, 0xFFFFFFFF, "b"); rt_box3d(0, 0.5, 0, 1, 1, 1, 0x00FF0080, "b"); c = shot();
+  ok("すける図形は、影を作らない", at(c, sx(-1, 0, 0), sy(-1, 0, 0)) == at(a, sx(-1, 0, 0), sy(-1, 0, 0)));
+  { const auto p = at(c, sx(0, 0.5, 0.5), sy(0, 0.5, 0.5)); ok("すける図形の後ろが見える", r(p) > 60 && g(p) > r(p) + 20, hex(p)); }
+  rt_clear_all("b"); rt_fill_rect(0, 0, 640, 480, 0x102030FF, "b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF0000FF, "b"); rt_fill_rect(315, 235, 10, 10, 0x00FF00FF, "b"); rt_fill_rect(320, 250, 1, 1, 0x123456FF, "b"); a = shot();
+  ok("2D は、かいた順に上下になる", at(a, 5, 5) == 0x102030FFu && at(a, 320, 240) == 0x00FF00FFu && at(a, 320, 250) == 0x123456FFu && r(at(a, 320, 260)) > 90, hex(at(a, 5, 5)) + " " + hex(at(a, 320, 240)) + " " + hex(at(a, 320, 250)) + " " + hex(at(a, 320, 260)));
+  rt_clear_all("b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF0000FF, "b"); for (int i = 0; i < 5000; i++) rt_fill_rect(i % 640, i / 640, 1, 1, 0x00FF00FF, "b"); a = shot();
+  ok("3D のあとに、たくさんの点", at(a, 0, 0) == 0x00FF00FFu && at(a, 639, 6) == 0x00FF00FFu && at(a, 639, 8) == 0 && r(at(a, 320, 240)) > 90);
+  rt_box3d(0, 0, 0, 9, 9, 9, 0x00FF00FF, "b"); rt_clear_all("b"); a = shot(); { int ink = 0; for (auto x : a) ink += x != 0; ok("全部消すと、まだかいていない 3D も消える", !ink, std::to_string(ink)); }
+  rt_clear_all("b"); rt_box3d(0, 0, 0, 1, 1, 1, 0xFF0000FF, "b"); rt_camera3d(100, 6, 10, 100, 0, 0, "b"); rt_ball3d(103, 0, 0, 1, 0x0000FFFF, "b"); a = shot();
+  { const auto p = at(a, 320, 240), q = at(a, sx(103, 0, 0), sy(103, 0, 0)); ok("カメラを変えると、前のカメラの分に重なる", r(p) > 90 && b(q) > 90, hex(p) + " " + hex(q)); }
+  { double worst = 0; rt_camera3d(3, 7, 9, 1, 0, -2, "b"); for (int i = 0; i < 40; i++) { const double x = i % 7 - 3, z = i % 5 - 3, y = i % 3 * 0.5; const double px = sx(x, y, z), py = sy(x, y, z); worst = std::max({worst, std::abs(rt_ground3d_x(px, py, y, "b") - x), std::abs(rt_ground3d_z(px, py, y, "b") - z)}); } ok("画面の場所と地面の場所は、行って戻ると同じ", worst < 1e-9, std::to_string(worst)); }
+  { const double x = rt_ground3d_x(320, -4000, 0, "b"); ok("空を指しても、数になる", std::isfinite(x)); }
+  for (int k = 0; k < 6; k++) { rt_camera3d(0, 6, 10, 0, 0, 0, "b"); rt_clear_all("b"); if (k == 0) rt_ball3d(0, 0, 0, 1, 0xFF0000FF, "b"); if (k == 1) rt_cylinder3d(0, 0, 0, 1, 1, 0xFF0000FF, "b"); if (k == 2) rt_cone3d(0, 0, 0, 1, 2, 0xFF0000FF, "b"); if (k == 3) rt_line3d(-1, 0, 0, 1, 0, 0, 0.4, 0xFF0000FF, "b"); if (k == 4) rt_triangle3d(-1, -1, 0, 1, -1, 0, 0, 1, 0, 0xFF0000FF, "b"); if (k == 5) rt_box3d_rad(0, 0, 0, 1, 1, 1, 0.6, 0.3, 0.2, 0xFF0000FF, "b"); a = shot(); ok(("形 " + std::to_string(k)).c_str(), r(at(a, 320, 240)) > 60, hex(at(a, 320, 240))); }
+  rt_clear_all("b"); rt_box3d_rad(0, 0, 0, 4, 0.4, 0.4, 0.7853981633974483, 0, 0, 0xFF0000FF, "b"); a = shot();
+  ok("横の向きは、上から見て反時計回り", r(at(a, sx(1, 0, -1), sy(1, 0, -1))) > 60 && at(a, sx(1, 0, 1), sy(1, 0, 1)) == 0);
+  rt_window_size(300, 200, "b"); rt_clear_all("b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF0000FF, "b"); a = shot(); ok("画面の大きさを変えたあと", a.size() == 60000 && r(at(a, 150, 100)) > 90 && at(a, 3, 3) == 0);
+  rt_stage_shutdown(); rt_box3d(0, 0, 0, 1, 1, 1, 0xFF0000FF, "b"); ok("窓を閉じたあとに置いても落ちない", true);
+}`;
+const dir = mkdtempSync(join(tmpdir(), "clatch-3d-")), src = join(dir, "t.cpp"), exe = join(dir, "t.exe"), runtime = fileURLToPath(new URL("../runtime", import.meta.url));
+writeFileSync(src, cpp);
+let bad = 1;
+try {
+  execFileSync("g++", ["-std=c++20", "-O1", "-DRT_SDL3", "-I", runtime, "-o", exe, src, "-lSDL3", ...(process.platform === "win32" ? [] : ["-pthread"])], { stdio: ["ignore", "ignore", "inherit"] });
+  const lines = execFileSync(exe, { encoding: "utf8" }).trim().split(/\r?\n/), ng = lines.filter((l) => !l.startsWith("OK"));
+  ng.forEach((l) => console.log(l));
+  bad = ng.length || lines.length !== 21 ? 1 : 0;
+  console.log(bad ? `${ng.length} / ${lines.length} 件が不合格` : `${lines.length} / ${lines.length} 件合格`);
+} finally { rmSync(dir, { recursive: true, force: true }); }
+process.exit(bad);

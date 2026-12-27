@@ -1,0 +1,8 @@
+// C++固有機能: わざと間違えたもの
+main {
+  var x#v1: int = 1
+  const y#v2: int = 2
+  y#v2 = 3           // const 変数への代入
+  var p#v3: ptr<int> = x#v1   // int を ptr に代入 (型不一致)
+  var z#v4: ref<int>          // ref は未初期化不可
+}

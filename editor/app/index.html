@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>CLatch</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="paint.css">
+</head>
+<body>
+<div id="app">
+  <div id="menubar">
+    <span class="brand"><img class="onDark" src="../logo/clatch.svg" alt="CLatch" draggable="false"><img class="onLight" src="../logo/clatch-light.svg" alt="CLatch" draggable="false"></span>
+    <div class="menu">
+      <button id="btnOption" title="設定など">option</button>
+      <div id="optionMenu" class="popup hidden"><button id="miTheme">色の設定…</button><button id="miSettings">エディタ設定…</button><button id="miTools">g++ と SDL3 の確認…</button><button id="miKeys">キー操作の一覧 (F1)</button><button id="miSaveAs">別の名前で保存…</button></div>
+    </div>
+    <button id="btnNew" title="新しいプロジェクトを作る">new</button>
+    <button id="btnSave" title="保存 (Ctrl+S)">save</button>
+    <span class="loadPair"><button id="btnLoad" title="開く (Ctrl+O)">load</button><button id="btnRecent" title="最近使ったファイルと、サンプル">▾</button></span>
+    <span id="status"></span>
+    <span id="projName">project: 名称未設定</span>
+    <button id="btnDark" title="明るい画面にする">☀</button>
+  </div>
+  <div id="tabs">
+    <button class="tab active" data-tab="blocks" title="ブロックを組む">blocks</button>
+    <button class="tab" data-tab="costumes" title="画像を入れる・描く">costumes</button>
+    <button class="tab" data-tab="sounds" title="音を入れる">sounds</button>
+    <button class="tab" data-tab="codes" title="できた C++ を見る">codes</button>
+    <span class="grow"></span>
+    <div class="menu">
+      <button id="btnCompile">コンパイル ▾</button>
+      <div id="compileMenu" class="popup right hidden">
+        <div class="popTitle">実行のしかた</div>
+        <label>速さ<select id="optSel"><option value="O0">確認用 (-O0) すぐ始まる・エラーの場所が分かる</option><option value="O2">速い (-O2) 始まるまで少し待つ</option><option value="O3">とても速い (-O3)</option></select></label>
+        <label class="check" title="確認用 (-O0) のときに使えます。少し遅くなるので、気になるときは外してください"><input type="checkbox" id="chkWatch"> 動かしている間、変数の今の値を見られるようにする</label>
+        <button id="btnDoCompile" class="primary">C++ を作って codes に出す (Ctrl+B)</button>
+        <div class="popTitle">人に渡す</div>
+        <button id="btnExportGame" title="ほかの PC でも遊べるように、exe と必要なファイルをフォルダにまとめる">ゲームを書き出す (フォルダ)…</button>
+        <button id="btnExportZip" title="フォルダの書き出しと同じものを、zip 1 個にする">ゲームを書き出す (zip)…</button>
+        <button id="btnExportExe" title="SDL3 と画像も中に入れて、exe 1 個だけにする">ゲームを書き出す (exe 1個)…</button>
+      </div>
+    </div>
+    <button id="btnStep" title="最初のブロックから、1 つずつ動かして、変数の値を見る (F10)">1 つずつ</button>
+    <button id="btnRun" class="run" title="F5">▶ 実行</button>
+    <button id="btnPause" class="hidden" title="今の所で止めて、変数の値を見る (F8)">⏸ 止める</button>
+    <button id="btnStop" class="stop hidden" title="Shift+F5">■ 停止</button>
+  </div>
+  <div id="view-blocks" class="view">
+    <div id="main">
+      <div id="cats"></div>
+      <div id="flyout"><input id="search" type="text" placeholder="ブロックを検索 (Ctrl+K)"><div id="flyLayer"></div></div>
+      <div class="split v" id="sp1" title="ドラッグで幅を変える / 右クリックで元に戻す"></div>
+      <div id="workspace">
+        <div id="work">
+          <div id="wsInner"><div id="wsLayer"></div><svg id="ind"></svg></div>
+        </div>
+        <div id="dbgBar" class="hidden"><b id="dbgAt"></b><button id="dbgGo" title="続きを動かす (F8)">▶ 続ける</button><button id="dbgFrame" title="画面が 1 回変わるまで進める (F11)">⏭ 1 フレーム</button><button id="dbgBlock" title="次のブロックまで進める (F10)。押したままにすると、ゆっくり動かせる">↓ 1 ブロック</button></div>
+        <div id="zoomControls" aria-label="ブロックのズーム">
+          <button id="btnProblems" class="good" title="クリックで一覧">エラーなし</button>
+          <button id="zoomOut" title="縮小">−</button><button id="zoomIn" title="拡大">＋</button>
+          <button id="zoomReset" title="元の大きさに戻す (Ctrl+0)">100%</button><button id="zoomFit" title="全体を表示">全体表示</button><button id="btnWsFind" title="ブロックを検索 (Ctrl+F)">検索</button>
+        </div>
+      </div>
+      <div class="split v" id="sp2" title="ドラッグで幅を変える / 右クリックで元に戻す"></div>
+      <div id="right">
+        <div id="sprites">
+          <div class="panelHeader"><span class="panelTitle">スプライト</span><span class="grow"></span><button id="btnStage" title="ゲームの画面の大きさ・名前・全画面を決める">画面</button><button id="btnAddSprite" title="スプライトを追加">＋</button></div>
+          <div id="spriteList"></div>
+          <button id="btnBackSprite" class="hidden"></button>
+        </div>
+        <div class="split h" id="sp3" title="ドラッグで高さを変える / 右クリックで元に戻す"></div>
+        <div id="vars"></div>
+      </div>
+    </div>
+  </div>
+  <div id="view-costumes" class="view hidden">
+    <div id="costumeBar">
+      <span id="costumeTitle">ステージ のコスチューム</span>
+      <span class="grow"></span>
+      <button id="btnBackCostume" class="btnLike hidden"></button>
+      <button id="btnNewCostume" class="btnLike" title="白紙から描く">＋ 新しく描く</button>
+      <label class="btnLike">＋ 画像を追加<input id="costumeFile" type="file" accept="image/*" multiple class="hidden"></label>
+    </div>
+    <div id="costumeBody"><div id="costumeGrid"></div><div id="paint"></div></div>
+  </div>
+  <div id="view-codes" class="view hidden">
+    <div id="codesTabs"></div>
+    <div id="codesBar"><span id="codesState">まだ C++ を作っていません (「▶ 実行」か「コンパイル」を押すと、ここに出ます)</span><span class="grow"></span><button id="btnFindCode" title="コードの中を検索 (Ctrl+F)">検索</button><button id="btnCopyCode" title="今見えているコードを全部コピーする">全部コピー</button><button id="btnExportCpp" title="main.cpp をダウンロード">書き出し (.cpp)</button></div>
+    <div id="codesWrap"><pre id="codesLines" aria-hidden="true">1</pre><div id="codesArea"><pre id="codesMark" aria-hidden="true"></pre><pre id="codesColor" aria-hidden="true"></pre><textarea id="codesText" spellcheck="false" wrap="off"></textarea>
+      <div id="codesFind" class="hidden"><input id="codesFindInput" type="text" placeholder="コードの中を検索" autocomplete="off" spellcheck="false"><span id="codesFindCount"></span><button id="codesFindPrev" title="前へ (Shift+Enter)">↑</button><button id="codesFindNext" title="次へ (Enter)">↓</button><button id="codesFindClose" title="閉じる (Esc)">×</button></div>
+    </div></div>
+  </div>
+  <div id="view-sounds" class="view hidden">
+    <div id="soundBar">
+      <span id="soundTitle">ステージ の音</span>
+      <span class="grow"></span>
+      <button id="btnBackSound" class="btnLike hidden"></button>
+      <label class="btnLike">＋ 音を追加<input id="soundFile" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple class="hidden"></label>
+    </div>
+    <div id="soundList"></div>
+  </div>
+  <div id="console" class="hidden">
+    <div class="split h" id="sp4" title="ドラッグで高さを変える / 右クリックで元に戻す"></div>
+    <div id="conBar"><span>コンソール</span><span class="grow"></span><button id="conCopy" title="コンソールの文字を全部コピーする">コピー</button><button id="conClear">クリア</button><button id="conClose">×</button></div>
+    <pre id="conText"></pre>
+    <div id="conIn" class="hidden"><input id="conInput" type="text" placeholder="プログラムへの入力。打って Enter" autocomplete="off"><button id="conSend">送る</button></div>
+  </div>
+  <div id="backpack"><div id="bpBar">△ バックパック</div><div id="bpBody"></div></div>
+</div>
+<div id="themeDlg" class="modal hidden"></div>
+<div id="settingsDlg" class="modal hidden"></div>
+<div id="wsFindDlg" class="modal hidden"></div>
+<div id="askDlg" class="modal hidden"></div>
+<div id="keysDlg" class="modal hidden"></div>
+<div id="hitDlg" class="modal hidden"></div>
+<div id="stageDlg" class="modal hidden"></div>
+<div id="sliceDlg" class="modal hidden"></div>
+<div id="toolsDlg" class="modal hidden"></div>
+<script src="../../dist/renderer.js"></script>
+</body>
+</html>

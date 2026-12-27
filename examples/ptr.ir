@@ -1,0 +1,22 @@
+// C++固有機能: ポインタ・参照・nullptr・const
+func 書き換え#f1(対象#p1: ref<int>) {
+  対象#p1 = 100
+}
+
+main {
+  var a#v1: int = 42
+  var p#v2: ptr<int> = &a#v1
+  *p#v2 = 99
+  print(a#v1)
+  var r#v3: ref<int> = a#v1
+  r#v3 += 1
+  print(*p#v2 * 2)
+  書き換え#f1(a#v1)
+  print(a#v1)
+  var q#v4: ptr<int> = nullptr
+  print(q#v4 == nullptr)
+  q#v4 = &a#v1
+  const c#v5: ptr<int> = q#v4
+  *c#v5 = 7
+  print(a#v1)
+}

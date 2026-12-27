@@ -1,0 +1,2 @@
+# 改行を勝手に変えない (start.bat は CRLF、start.sh は LF のまま)
+* -text

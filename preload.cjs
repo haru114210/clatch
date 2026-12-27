@@ -1,0 +1,25 @@
+// 画面 (renderer) から使える機能だけを公開する。
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("api", {
+  saveProject: (text, name, saveAs) => ipcRenderer.invoke("project:save", text, name, saveAs),
+  newProject: () => ipcRenderer.invoke("project:new"),
+  autosave: (text, media) => ipcRenderer.invoke("autosave:write", text, media),
+  loadAutosave: () => ipcRenderer.invoke("autosave:read"),
+  listProjects: () => ipcRenderer.invoke("project:list"),
+  openProject: (path) => ipcRenderer.invoke("project:open", path),
+  peekProject: () => ipcRenderer.invoke("project:peek"),
+  loadProject: () => ipcRenderer.invoke("project:load"),
+  openedProject: () => ipcRenderer.invoke("project:opened"),
+  onClosing: (cb) => ipcRenderer.on("win:closing", () => cb()),
+  readyToClose: () => ipcRenderer.invoke("win:close"),
+  compileIr: (ir, more) => ipcRenderer.invoke("compile:ir", ir, more),
+  checkTools: () => ipcRenderer.invoke("tools:check"),
+  warmBuild: (req) => ipcRenderer.invoke("run:warm", req),
+  runBuild: (req) => ipcRenderer.invoke("run:build", req),
+  exportGame: (req) => ipcRenderer.invoke("export:game", req),
+  sendInput: (text) => ipcRenderer.invoke("run:input", text),
+  runCommand: (c) => ipcRenderer.invoke("run:command", c),
+  bringFront: () => ipcRenderer.invoke("win:front"),
+  stopRun: () => ipcRenderer.invoke("run:stop"),
+  onRunEvent: (cb) => ipcRenderer.on("run:event", (_e, ev) => cb(ev)),
+});

@@ -1,0 +1,22 @@
+// 画素の直接書き込み: グラデーションを1回で書き、その上に図形と、動く白い四角を重ねる。
+main {
+  var w#v1: int = stage_width()
+  var h#v2: int = stage_height()
+  var img#v3: list<unsigned>
+  for var y#v4: int = 0; y#v4 < h#v2; y#v4 += 1 {
+    for var x#v5: int = 0; x#v5 < w#v1; x#v5 += 1 {
+      append(img#v3, rgba(x#v5 * 255 idiv (w#v1 - 1), y#v4 * 255 idiv (h#v2 - 1), 128, 255))
+    }
+  }
+  put_pixels(img#v3)                                  // 画面全体を1回で書く
+  fill_circle(320, 240, 60, rgba(255, 255, 255, 160)) // ペンの図形は、書いた画素の上に重なる
+
+  var patch#v6: list<unsigned>
+  for var i#v8: int = 0; i#v8 < 256; i#v8 += 1 { append(patch#v6, 0xFFFFFFFF) } // 16×16 の白
+  var t#v7: int = 0
+  while true {
+    put_pixels_rect(t#v7 % 600, 100, 16, 16, patch#v6) // 範囲だけ書く。ペン面は消えないので軌跡が残る
+    t#v7 += 4
+    wait_frame
+  }
+}

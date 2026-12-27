@@ -1,0 +1,9 @@
+// わざと間違えたもの。エラーが出ることを確認する。
+main {
+  var px#v1: int = 320
+  var vx#v2: double = 1.5
+  while true {
+    px#v1 += vx#v2
+    wait_frame
+  }
+}

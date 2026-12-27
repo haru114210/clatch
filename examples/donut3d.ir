@@ -1,0 +1,87 @@
+struct Vec3#b39 {
+  x#b39_f0: double = 0
+  y#b39_f1: double = 0
+  z#b39_f2: double = 0
+}
+struct Face#b47 {
+  depth#b47_f0: double = 0
+  a#b47_f1: Vec3#b39
+  b#b47_f2: Vec3#b39
+  c#b47_f3: Vec3#b39
+  d#b47_f4: Vec3#b39
+  color#b47_f5: unsigned = 0
+}
+const RING#b32: int = 40
+const TUBE#b34: int = 20
+main {
+  var tilt#b2: double = 0.9
+  var spin#b3: double = 0
+  while true {
+    clear_all()
+    fill_rect(0, 0, 640, 480, 0x0F172AFF)
+    spin#b3 += 0.015
+    tilt#b2 += 0.006
+    if key_held("Left") {
+      spin#b3 += -0.06
+    }
+    if key_held("Right") {
+      spin#b3 += 0.045
+    }
+    if key_held("Up") {
+      tilt#b2 += -0.05
+    }
+    if key_held("Down") {
+      tilt#b2 += 0.04
+    }
+    var faces#b20: list<Face#b47>
+    for var i#b23_i: int = 0; i#b23_i < RING#b32; i#b23_i++ {
+      for var j#b22_i: int = 0; j#b22_i < TUBE#b34; j#b22_i++ {
+        faces#b20.push_back(makeFace#b64(i#b23_i, j#b22_i, tilt#b2, spin#b3))
+      }
+    }
+    sort(faces#b20, fn "" (p#b24_x0: cref<Face#b47>, q#b24_x1: cref<Face#b47>) {
+    return p#b24_x0.depth > q#b24_x1.depth
+    })
+    for f#b27_i in faces#b20 {
+      fill_triangle(f#b27_i.a.x, f#b27_i.a.y, f#b27_i.b.x, f#b27_i.b.y, f#b27_i.c.x, f#b27_i.c.y, f#b27_i.color)
+      fill_triangle(f#b27_i.a.x, f#b27_i.a.y, f#b27_i.c.x, f#b27_i.c.y, f#b27_i.d.x, f#b27_i.d.y, f#b27_i.color)
+    }
+    draw_text("3D ドーナツ  ← → ↑ ↓ で回す", 16, 14, 20, 0xE2E8F0FF)
+    wait_frame
+  }
+}
+func rotate#b49(p#b49_p0: Vec3#b39, tilt#b49_p1: double, spin#b49_p2: double) -> Vec3#b39 {
+  var x#b50: double = p#b49_p0.x * cos(spin#b49_p2) - p#b49_p0.y * sin(spin#b49_p2)
+  var y#b51: double = p#b49_p0.x * sin(spin#b49_p2) + p#b49_p0.y * cos(spin#b49_p2)
+  return Vec3#b39{x#b50, y#b51 * cos(tilt#b49_p1) - p#b49_p0.z * sin(tilt#b49_p1), y#b51 * sin(tilt#b49_p1) + p#b49_p0.z * cos(tilt#b49_p1)}
+}
+func point#b54(i#b54_p0: double, j#b54_p1: double, size#b54_p2: double) -> Vec3#b39 {
+  var u#b55: double = i#b54_p0 * 2 * pi() / RING#b32
+  var v#b56: double = j#b54_p1 * 2 * pi() / TUBE#b34
+  var r#b57: double = 1.6 + size#b54_p2 * cos(v#b56)
+  return Vec3#b39{r#b57 * cos(u#b55), r#b57 * sin(u#b55), size#b54_p2 * sin(v#b56)}
+}
+func project#b60(p#b60_p0: Vec3#b39) -> Vec3#b39 {
+  var k#b61: double = 620 / (p#b60_p0.z + 6)
+  return Vec3#b39{320 + p#b60_p0.x * k#b61, 250 + p#b60_p0.y * k#b61, p#b60_p0.z}
+}
+func makeFace#b64(i#b64_p0: int, j#b64_p1: int, tilt#b64_p2: double, spin#b64_p3: double) -> Face#b47 {
+  var f#b65: Face#b47 uninit
+  f#b65.a = project#b60(rotate#b49(point#b54(i#b64_p0, j#b64_p1, 0.75), tilt#b64_p2, spin#b64_p3))
+  f#b65.b = project#b60(rotate#b49(point#b54(i#b64_p0 + 1, j#b64_p1, 0.75), tilt#b64_p2, spin#b64_p3))
+  f#b65.c = project#b60(rotate#b49(point#b54(i#b64_p0 + 1, j#b64_p1 + 1, 0.75), tilt#b64_p2, spin#b64_p3))
+  f#b65.d = project#b60(rotate#b49(point#b54(i#b64_p0, j#b64_p1 + 1, 0.75), tilt#b64_p2, spin#b64_p3))
+  f#b65.depth = f#b65.a.z + f#b65.b.z + f#b65.c.z + f#b65.d.z
+  var outer#b71: Vec3#b39 = rotate#b49(point#b54(i#b64_p0 + 0.5, j#b64_p1 + 0.5, 1), tilt#b64_p2, spin#b64_p3)
+  var inner#b72: Vec3#b39 = rotate#b49(point#b54(i#b64_p0 + 0.5, j#b64_p1 + 0.5, 0), tilt#b64_p2, spin#b64_p3)
+  var light#b73: double = (-0.5 * (outer#b71.x - inner#b72.x) - 0.6 * (outer#b71.y - inner#b72.y) - 0.62 * (outer#b71.z - inner#b72.z))
+  light#b73 = 0.22 + 0.78 * max(0.0, light#b73)
+  var stripe#b75: bool = (i#b64_p0 / 4 + j#b64_p1 / 5) % 2 == 0
+  if stripe#b75 {
+    f#b65.color = rgba(cast<int>(56 * light#b73), cast<int>(189 * light#b73), cast<int>(248 * light#b73), 255)
+  }
+  else {
+    f#b65.color = rgba(cast<int>(244 * light#b73), cast<int>(114 * light#b73), cast<int>(182 * light#b73), 255)
+  }
+  return f#b65
+}

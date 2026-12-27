@@ -1,0 +1,1067 @@
+{
+ "version": 2,
+ "activeSpriteId": "stage",
+ "sprites": [
+  {
+   "id": "stage",
+   "name": "ステージ",
+   "ws": {
+    "nextId": 82,
+    "scripts": [
+     {
+      "id": "s31",
+      "x": 40,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b1",
+        "def": "main",
+        "args": {}
+       },
+       {
+        "id": "b2",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "tilt"
+         },
+         "value": {
+          "lit": "0.9"
+         }
+        }
+       },
+       {
+        "id": "b3",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "spin"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b30",
+        "def": "while",
+        "args": {
+         "cond": {
+          "lit": "true"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b4",
+           "def": "clear_all",
+           "args": {}
+          },
+          {
+           "id": "b5",
+           "def": "fill_rect",
+           "args": {
+            "x": {
+             "lit": "0"
+            },
+            "y": {
+             "lit": "0"
+            },
+            "w": {
+             "lit": "640"
+            },
+            "h": {
+             "lit": "480"
+            },
+            "color": {
+             "lit": "0x0F172AFF"
+            }
+           }
+          },
+          {
+           "id": "b6",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "spin"
+            },
+            "value": {
+             "lit": "0.015"
+            }
+           }
+          },
+          {
+           "id": "b7",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "tilt"
+            },
+            "value": {
+             "lit": "0.006"
+            }
+           }
+          },
+          {
+           "id": "b10",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b8",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Left\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b9",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "spin"
+               },
+               "value": {
+                "lit": "-0.06"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b13",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b11",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Right\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b12",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "spin"
+               },
+               "value": {
+                "lit": "0.045"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b16",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b14",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Up\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b15",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "tilt"
+               },
+               "value": {
+                "lit": "-0.05"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b19",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b17",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Down\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b18",
+              "def": "add_to",
+              "args": {
+               "target": {
+                "lit": "tilt"
+               },
+               "value": {
+                "lit": "0.04"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b20",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "list<Face>"
+            },
+            "name": {
+             "lit": "faces"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b23",
+           "def": "for",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "i"
+            },
+            "start": {
+             "lit": "0"
+            },
+            "cond": {
+             "lit": "i < RING"
+            },
+            "step": {
+             "lit": "i++"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b22",
+              "def": "for",
+              "args": {
+               "type": {
+                "lit": "int"
+               },
+               "name": {
+                "lit": "j"
+               },
+               "start": {
+                "lit": "0"
+               },
+               "cond": {
+                "lit": "j < TUBE"
+               },
+               "step": {
+                "lit": "j++"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b21",
+                 "def": "list_append",
+                 "args": {
+                  "list": {
+                   "lit": "faces"
+                  },
+                  "value": {
+                   "lit": "makeFace(i, j, tilt, spin)"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b24",
+           "def": "sort_by",
+           "args": {
+            "list": {
+             "lit": "faces"
+            },
+            "cmp": {
+             "lit": "[](const Face& p, const Face& q) { return p.depth > q.depth; }"
+            }
+           }
+          },
+          {
+           "id": "b27",
+           "def": "for_each",
+           "args": {
+            "name": {
+             "lit": "f"
+            },
+            "list": {
+             "lit": "faces"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b25",
+              "def": "fill_triangle",
+              "args": {
+               "x1": {
+                "lit": "f.a.x"
+               },
+               "y1": {
+                "lit": "f.a.y"
+               },
+               "x2": {
+                "lit": "f.b.x"
+               },
+               "y2": {
+                "lit": "f.b.y"
+               },
+               "x3": {
+                "lit": "f.c.x"
+               },
+               "y3": {
+                "lit": "f.c.y"
+               },
+               "color": {
+                "lit": "f.color"
+               }
+              }
+             },
+             {
+              "id": "b26",
+              "def": "fill_triangle",
+              "args": {
+               "x1": {
+                "lit": "f.a.x"
+               },
+               "y1": {
+                "lit": "f.a.y"
+               },
+               "x2": {
+                "lit": "f.c.x"
+               },
+               "y2": {
+                "lit": "f.c.y"
+               },
+               "x3": {
+                "lit": "f.d.x"
+               },
+               "y3": {
+                "lit": "f.d.y"
+               },
+               "color": {
+                "lit": "f.color"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b28",
+           "def": "draw_text",
+           "args": {
+            "text": {
+             "lit": "\"3D ドーナツ  ← → ↑ ↓ で回す\""
+            },
+            "x": {
+             "lit": "16"
+            },
+            "y": {
+             "lit": "14"
+            },
+            "size": {
+             "lit": "20"
+            },
+            "color": {
+             "lit": "0xE2E8F0FF"
+            }
+           }
+          },
+          {
+           "id": "b29",
+           "def": "wait_frame",
+           "args": {}
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s33",
+      "x": 760,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b32",
+        "def": "global_const",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "RING"
+         },
+         "value": {
+          "lit": "40"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s35",
+      "x": 760,
+      "y": 110,
+      "blocks": [
+       {
+        "id": "b34",
+        "def": "global_const",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "TUBE"
+         },
+         "value": {
+          "lit": "20"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s40",
+      "x": 760,
+      "y": 190,
+      "blocks": [
+       {
+        "id": "b39",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Vec3"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b36",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "x"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b37",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "y"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b38",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "z"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s48",
+      "x": 1060,
+      "y": 190,
+      "blocks": [
+       {
+        "id": "b47",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Face"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b41",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "depth"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b42",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "a"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b43",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "b"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b44",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "c"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b45",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Vec3"
+            },
+            "name": {
+             "lit": "d"
+            },
+            "value": {
+             "lit": ""
+            }
+           }
+          },
+          {
+           "id": "b46",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "unsigned"
+            },
+            "name": {
+             "lit": "color"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s53",
+      "x": 760,
+      "y": 480,
+      "blocks": [
+       {
+        "id": "b49",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "rotate"
+         },
+         "params": {
+          "lit": "Vec3 p, double tilt, double spin"
+         }
+        }
+       },
+       {
+        "id": "b50",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "x"
+         },
+         "value": {
+          "lit": "p.x * cos(spin) - p.y * sin(spin)"
+         }
+        }
+       },
+       {
+        "id": "b51",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "y"
+         },
+         "value": {
+          "lit": "p.x * sin(spin) + p.y * cos(spin)"
+         }
+        }
+       },
+       {
+        "id": "b52",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "Vec3{x, y * cos(tilt) - p.z * sin(tilt), y * sin(tilt) + p.z * cos(tilt)}"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s59",
+      "x": 760,
+      "y": 760,
+      "blocks": [
+       {
+        "id": "b54",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "point"
+         },
+         "params": {
+          "lit": "double i, double j, double size"
+         }
+        }
+       },
+       {
+        "id": "b55",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "u"
+         },
+         "value": {
+          "lit": "i * 2 * pi() / RING"
+         }
+        }
+       },
+       {
+        "id": "b56",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "v"
+         },
+         "value": {
+          "lit": "j * 2 * pi() / TUBE"
+         }
+        }
+       },
+       {
+        "id": "b57",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "r"
+         },
+         "value": {
+          "lit": "1.6 + size * cos(v)"
+         }
+        }
+       },
+       {
+        "id": "b58",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "Vec3{r * cos(u), r * sin(u), size * sin(v)}"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s63",
+      "x": 760,
+      "y": 1060,
+      "blocks": [
+       {
+        "id": "b60",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "project"
+         },
+         "params": {
+          "lit": "Vec3 p"
+         }
+        }
+       },
+       {
+        "id": "b61",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "k"
+         },
+         "value": {
+          "lit": "620 / (p.z + 6)"
+         }
+        }
+       },
+       {
+        "id": "b62",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "Vec3{320 + p.x * k, 250 + p.y * k, p.z}"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s81",
+      "x": 760,
+      "y": 1300,
+      "blocks": [
+       {
+        "id": "b64",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "Face"
+         },
+         "name": {
+          "lit": "makeFace"
+         },
+         "params": {
+          "lit": "int i, int j, double tilt, double spin"
+         }
+        }
+       },
+       {
+        "id": "b65",
+        "def": "decl_uninit",
+        "args": {
+         "type": {
+          "lit": "Face"
+         },
+         "name": {
+          "lit": "f"
+         }
+        }
+       },
+       {
+        "id": "b66",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "f.a"
+         },
+         "value": {
+          "lit": "project(rotate(point(i, j, 0.75), tilt, spin))"
+         }
+        }
+       },
+       {
+        "id": "b67",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "f.b"
+         },
+         "value": {
+          "lit": "project(rotate(point(i + 1, j, 0.75), tilt, spin))"
+         }
+        }
+       },
+       {
+        "id": "b68",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "f.c"
+         },
+         "value": {
+          "lit": "project(rotate(point(i + 1, j + 1, 0.75), tilt, spin))"
+         }
+        }
+       },
+       {
+        "id": "b69",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "f.d"
+         },
+         "value": {
+          "lit": "project(rotate(point(i, j + 1, 0.75), tilt, spin))"
+         }
+        }
+       },
+       {
+        "id": "b70",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "f.depth"
+         },
+         "value": {
+          "lit": "f.a.z + f.b.z + f.c.z + f.d.z"
+         }
+        }
+       },
+       {
+        "id": "b71",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "outer"
+         },
+         "value": {
+          "lit": "rotate(point(i + 0.5, j + 0.5, 1), tilt, spin)"
+         }
+        }
+       },
+       {
+        "id": "b72",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Vec3"
+         },
+         "name": {
+          "lit": "inner"
+         },
+         "value": {
+          "lit": "rotate(point(i + 0.5, j + 0.5, 0), tilt, spin)"
+         }
+        }
+       },
+       {
+        "id": "b73",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "light"
+         },
+         "value": {
+          "lit": "(-0.5 * (outer.x - inner.x) - 0.6 * (outer.y - inner.y) - 0.62 * (outer.z - inner.z))"
+         }
+        }
+       },
+       {
+        "id": "b74",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "light"
+         },
+         "value": {
+          "lit": "0.22 + 0.78 * max(0.0, light)"
+         }
+        }
+       },
+       {
+        "id": "b75",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "bool"
+         },
+         "name": {
+          "lit": "stripe"
+         },
+         "value": {
+          "lit": "(i / 4 + j / 5) % 2 == 0"
+         }
+        }
+       },
+       {
+        "id": "b77",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "stripe"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b76",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "f.color"
+            },
+            "value": {
+             "lit": "rgba(static_cast<int>(56 * light), static_cast<int>(189 * light), static_cast<int>(248 * light), 255)"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b79",
+        "def": "else",
+        "args": {},
+        "bodies": {
+         "body0": [
+          {
+           "id": "b78",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "f.color"
+            },
+            "value": {
+             "lit": "rgba(static_cast<int>(244 * light), static_cast<int>(114 * light), static_cast<int>(182 * light), 255)"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b80",
+        "def": "return",
+        "args": {
+         "value": {
+          "lit": "f"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "costumes": []
+  }
+ ]
+}

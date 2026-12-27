@@ -1,0 +1,36 @@
+// スタンプのデモ: 星が左へ流れながら回り、船はマウスの方を向く (Space で大きくなる)。
+costume ship#c1 "ship.png"
+costume star#c2 "star.png"
+
+struct 星#s1 {
+  x#f1: double
+  y#f2: double
+  vx#f3: double
+  a#f4: double
+}
+global 星リスト#g1: list<星#s1>
+
+main {
+  // 星を 60 個ばらまく (乱数の数列は標準では毎回同じ。毎回変えたいときは random_randomize() を先に呼ぶ)
+  for var i#v1: int = 0; i#v1 < 60; i#v1 += 1 {
+    var s#v2: 星#s1
+    s#v2.x#f1 = random_int(0, 639)
+    s#v2.y#f2 = random_int(0, 479)
+    s#v2.vx#f3 = 0.5 + random_double() * 2.0
+    s#v2.a#f4 = random_double() * 6.28
+    append(星リスト#g1, s#v2)
+  }
+  while true {
+    clear_all()
+    for var k#v3: int = 0; k#v3 < len(星リスト#g1); k#v3 += 1 {
+      星リスト#g1[k#v3].x#f1 -= 星リスト#g1[k#v3].vx#f3
+      if 星リスト#g1[k#v3].x#f1 < -16.0 { 星リスト#g1[k#v3].x#f1 = 656.0 }
+      星リスト#g1[k#v3].a#f4 += 0.05
+      stamp_rad("star", 星リスト#g1[k#v3].x#f1, 星リスト#g1[k#v3].y#f2, 1.5, 星リスト#g1[k#v3].a#f4)
+    }
+    var size#v4: double = 2.0
+    if key_held("Space") { size#v4 = 3.5 }
+    stamp_rad("ship", 320, 240, size#v4, atan2(mouse_y() - 240.0, mouse_x() - 320.0))
+    wait_frame
+  }
+}

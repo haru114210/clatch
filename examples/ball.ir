@@ -1,0 +1,16 @@
+// ステージの動作確認: 画面を往復するボール。Space で左上に四角、マウスの位置に点、左クリックで線。
+main {
+  var x#v1: double = 0.0
+  var vx#v2: double = 3.0
+  while true {
+    clear_all()
+    x#v1 += vx#v2
+    if x#v1 > 640.0 or x#v1 < 0.0 { vx#v2 = -vx#v2 }
+    fill_circle(x#v1, 240, 16, rgba(255, 80, 80, 255))
+    if key_held("Space") { fill_rect(0, 0, 32, 32, 0x0000FFFF) }
+    if mouse_held("left") { draw_line(320, 240, mouse_x(), mouse_y(), 6, rgba(0, 160, 0, 200)) }
+    fill_triangle(300, 400, 340, 400, 320, 360, 0x808080FF)
+    fill_circle(mouse_x(), mouse_y(), 4, 0x000000FF)
+    wait_frame
+  }
+}

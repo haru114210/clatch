@@ -1,0 +1,3012 @@
+{
+ "version": 2,
+ "activeSpriteId": "stage",
+ "sprites": [
+  {
+   "id": "stage",
+   "name": "ステージ",
+   "ws": {
+    "nextId": 222,
+    "scripts": [
+     {
+      "id": "s221",
+      "x": 40,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b197",
+        "def": "main",
+        "args": {}
+       },
+       {
+        "id": "b198",
+        "def": "window_title",
+        "args": {
+         "title": {
+          "lit": "\"流れ星キャッチ\""
+         }
+        }
+       },
+       {
+        "id": "b199",
+        "def": "random_randomize",
+        "args": {}
+       },
+       {
+        "id": "b220",
+        "def": "while",
+        "args": {
+         "cond": {
+          "lit": "true"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b200",
+           "def": "clear_all",
+           "args": {}
+          },
+          {
+           "id": "b201",
+           "def": "call",
+           "args": {},
+           "extra": {
+            "fid": "b48",
+            "title": "drawSky",
+            "argc": 0,
+            "optional": 0,
+            "labels": []
+           }
+          },
+          {
+           "id": "b202",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "bool"
+            },
+            "name": {
+             "lit": "start"
+            },
+            "value": {
+             "lit": "false"
+            }
+           }
+          },
+          {
+           "id": "b205",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b203",
+              "def": "key_pressed",
+              "args": {
+               "key": {
+                "lit": "\"Space\""
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b204",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "start"
+               },
+               "value": {
+                "lit": "true"
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b211",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "scene == Scene::Title"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b206",
+              "def": "call",
+              "args": {},
+              "extra": {
+               "fid": "b187",
+               "title": "showTitle",
+               "argc": 0,
+               "optional": 0,
+               "labels": []
+              }
+             },
+             {
+              "id": "b210",
+              "def": "if",
+              "args": {
+               "cond": {
+                "blk": {
+                 "id": "b208",
+                 "def": "op_or",
+                 "args": {
+                  "a": {
+                   "lit": "start"
+                  },
+                  "b": {
+                   "blk": {
+                    "id": "b207",
+                    "def": "mouse_pressed",
+                    "args": {
+                     "button": {
+                      "lit": "\"left\""
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b209",
+                 "def": "call",
+                 "args": {},
+                 "extra": {
+                  "fid": "b96",
+                  "title": "resetGame",
+                  "argc": 0,
+                  "optional": 0,
+                  "labels": []
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b213",
+           "def": "else_if",
+           "args": {
+            "cond": {
+             "lit": "scene == Scene::Play"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b212",
+              "def": "call",
+              "args": {},
+              "extra": {
+               "fid": "b179",
+               "title": "playGame",
+               "argc": 0,
+               "optional": 0,
+               "labels": []
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b217",
+           "def": "else",
+           "args": {},
+           "bodies": {
+            "body0": [
+             {
+              "id": "b214",
+              "def": "call",
+              "args": {},
+              "extra": {
+               "fid": "b195",
+               "title": "showOver",
+               "argc": 0,
+               "optional": 0,
+               "labels": []
+              }
+             },
+             {
+              "id": "b216",
+              "def": "if",
+              "args": {
+               "cond": {
+                "lit": "start"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b215",
+                 "def": "call",
+                 "args": {},
+                 "extra": {
+                  "fid": "b96",
+                  "title": "resetGame",
+                  "argc": 0,
+                  "optional": 0,
+                  "labels": []
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b218",
+           "def": "call",
+           "args": {},
+           "extra": {
+            "fid": "b164",
+            "title": "updateSparks",
+            "argc": 0,
+            "optional": 0,
+            "labels": []
+           }
+          },
+          {
+           "id": "b219",
+           "def": "wait_frame",
+           "args": {}
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "x": 2460,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b1",
+        "def": "enum_def",
+        "args": {
+         "name": {
+          "lit": "Scene"
+         },
+         "members": {
+          "lit": "Title, Play, Over"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s11",
+      "x": 2460,
+      "y": 126,
+      "blocks": [
+       {
+        "id": "b10",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Item"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b3",
+           "def": "cpp_comment",
+           "args": {
+            "text": {
+             "lit": "落ちてくるもの"
+            }
+           }
+          },
+          {
+           "id": "b4",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "x"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b5",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "y"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b6",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "speed"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b7",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "r"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b8",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "angle"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b9",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "bool"
+            },
+            "name": {
+             "lit": "bad"
+            },
+            "value": {
+             "lit": "false"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s20",
+      "x": 2460,
+      "y": 486,
+      "blocks": [
+       {
+        "id": "b19",
+        "def": "struct_def",
+        "args": {
+         "name": {
+          "lit": "Spark"
+         },
+         "fields": {
+          "lit": ""
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b12",
+           "def": "cpp_comment",
+           "args": {
+            "text": {
+             "lit": "はじける光"
+            }
+           }
+          },
+          {
+           "id": "b13",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "x"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b14",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "y"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b15",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "vx"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b16",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "vy"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b17",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "size"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          },
+          {
+           "id": "b18",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "unsigned"
+            },
+            "name": {
+             "lit": "color"
+            },
+            "value": {
+             "lit": "0"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s33",
+      "x": 2460,
+      "y": 846,
+      "blocks": [
+       {
+        "id": "b21",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "Scene"
+         },
+         "name": {
+          "lit": "scene"
+         },
+         "value": {
+          "lit": "Scene::Title"
+         }
+        }
+       },
+       {
+        "id": "b22",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<Item>"
+         },
+         "name": {
+          "lit": "items"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b23",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "list<Spark>"
+         },
+         "name": {
+          "lit": "sparks"
+         },
+         "value": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b24",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "shipX"
+         },
+         "value": {
+          "lit": "320"
+         }
+        }
+       },
+       {
+        "id": "b25",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "shipVx"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b26",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "score"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b27",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "best"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b28",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "combo"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b29",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "life"
+         },
+         "value": {
+          "lit": "3"
+         }
+        }
+       },
+       {
+        "id": "b30",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "safe"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b31",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "wait"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b32",
+        "def": "decl",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "level"
+         },
+         "value": {
+          "lit": "1"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s35",
+      "x": 2460,
+      "y": 1328,
+      "blocks": [
+       {
+        "id": "b34",
+        "def": "global_const",
+        "args": {
+         "type": {
+          "lit": "double"
+         },
+         "name": {
+          "lit": "SHIP_Y"
+         },
+         "value": {
+          "lit": "420"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s42",
+      "x": 1040,
+      "y": 40,
+      "blocks": [
+       {
+        "id": "b41",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "burst"
+         },
+         "params": {
+          "lit": "double x, double y, unsigned color, int n"
+         }
+        }
+       },
+       {
+        "id": "b36",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "光を n 個、いろいろな向きに飛ばす"
+         }
+        }
+       },
+       {
+        "id": "b40",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "i"
+         },
+         "start": {
+          "lit": "0"
+         },
+         "cond": {
+          "lit": "i < n"
+         },
+         "step": {
+          "lit": "i++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b37",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "a"
+            },
+            "value": {
+             "lit": "random_double() * 6.283"
+            }
+           }
+          },
+          {
+           "id": "b38",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "v"
+            },
+            "value": {
+             "lit": "1 + random_double() * 4"
+            }
+           }
+          },
+          {
+           "id": "b39",
+           "def": "list_append",
+           "args": {
+            "list": {
+             "lit": "sparks"
+            },
+            "value": {
+             "lit": "Spark{x, y, cos(a) * v, sin(a) * v, 3 + random_double() * 4, color}"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s49",
+      "x": 1040,
+      "y": 352,
+      "blocks": [
+       {
+        "id": "b48",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawSky"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b43",
+        "def": "fill_rect",
+        "args": {
+         "x": {
+          "lit": "0"
+         },
+         "y": {
+          "lit": "0"
+         },
+         "w": {
+          "lit": "640"
+         },
+         "h": {
+          "lit": "480"
+         },
+         "color": {
+          "lit": "0x0B1026FF"
+         }
+        }
+       },
+       {
+        "id": "b44",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "奥の星。大きい星ほど速く流れる"
+         }
+        }
+       },
+       {
+        "id": "b47",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "i"
+         },
+         "start": {
+          "lit": "0"
+         },
+         "cond": {
+          "lit": "i < 60"
+         },
+         "step": {
+          "lit": "i++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b45",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "int"
+            },
+            "name": {
+             "lit": "size"
+            },
+            "value": {
+             "lit": "i % 3 + 1"
+            }
+           }
+          },
+          {
+           "id": "b46",
+           "def": "fill_circle",
+           "args": {
+            "x": {
+             "lit": "(i * 137) % 640"
+            },
+            "y": {
+             "lit": "fmod(i * 71 + frame_count() * size * 0.4, 480.0)"
+            },
+            "r": {
+             "lit": "size * 0.6"
+            },
+            "color": {
+             "lit": "rgba(150, 170, 230, 60 * size)"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s56",
+      "x": 1040,
+      "y": 664,
+      "blocks": [
+       {
+        "id": "b55",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawStar"
+         },
+         "params": {
+          "lit": "double x, double y, double r, double angle, unsigned color"
+         }
+        }
+       },
+       {
+        "id": "b50",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "三角形 5 つと円で、星の形を作る"
+         }
+        }
+       },
+       {
+        "id": "b51",
+        "def": "fill_circle",
+        "args": {
+         "x": {
+          "lit": "x"
+         },
+         "y": {
+          "lit": "y"
+         },
+         "r": {
+          "lit": "r * 0.5"
+         },
+         "color": {
+          "lit": "color"
+         }
+        }
+       },
+       {
+        "id": "b54",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "i"
+         },
+         "start": {
+          "lit": "0"
+         },
+         "cond": {
+          "lit": "i < 5"
+         },
+         "step": {
+          "lit": "i++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b52",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "double"
+            },
+            "name": {
+             "lit": "a"
+            },
+            "value": {
+             "lit": "angle + i * 6.283 / 5"
+            }
+           }
+          },
+          {
+           "id": "b53",
+           "def": "fill_triangle",
+           "args": {
+            "x1": {
+             "lit": "x + cos(a) * r"
+            },
+            "y1": {
+             "lit": "y + sin(a) * r"
+            },
+            "x2": {
+             "lit": "x + cos(a + 0.63) * r * 0.5"
+            },
+            "y2": {
+             "lit": "y + sin(a + 0.63) * r * 0.5"
+            },
+            "x3": {
+             "lit": "x + cos(a - 0.63) * r * 0.5"
+            },
+            "y3": {
+             "lit": "y + sin(a - 0.63) * r * 0.5"
+            },
+            "color": {
+             "lit": "color"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s61",
+      "x": 1040,
+      "y": 976,
+      "blocks": [
+       {
+        "id": "b60",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawRock"
+         },
+         "params": {
+          "lit": "double x, double y, double r, double angle"
+         }
+        }
+       },
+       {
+        "id": "b57",
+        "def": "fill_circle",
+        "args": {
+         "x": {
+          "lit": "x"
+         },
+         "y": {
+          "lit": "y"
+         },
+         "r": {
+          "lit": "r"
+         },
+         "color": {
+          "lit": "0x8A6A5CFF"
+         }
+        }
+       },
+       {
+        "id": "b59",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "i"
+         },
+         "start": {
+          "lit": "0"
+         },
+         "cond": {
+          "lit": "i < 3"
+         },
+         "step": {
+          "lit": "i++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b58",
+           "def": "fill_circle",
+           "args": {
+            "x": {
+             "lit": "x + cos(angle + i * 2.1) * r * 0.55"
+            },
+            "y": {
+             "lit": "y + sin(angle + i * 2.1) * r * 0.55"
+            },
+            "r": {
+             "lit": "r * (0.14 + i * 0.05)"
+            },
+            "color": {
+             "lit": "0x5E463DFF"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s69",
+      "x": 1040,
+      "y": 1216,
+      "blocks": [
+       {
+        "id": "b68",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawShip"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b62",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "当たったあとの無敵の間は、点滅する"
+         }
+        }
+       },
+       {
+        "id": "b67",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "safe % 10 < 5"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b63",
+           "def": "fill_triangle",
+           "args": {
+            "x1": {
+             "lit": "shipX - 8"
+            },
+            "y1": {
+             "lit": "SHIP_Y + 14"
+            },
+            "x2": {
+             "lit": "shipX + 8"
+            },
+            "y2": {
+             "lit": "SHIP_Y + 14"
+            },
+            "x3": {
+             "lit": "shipX - shipVx"
+            },
+            "y3": {
+             "lit": "SHIP_Y + 26 + random_double() * 10"
+            },
+            "color": {
+             "lit": "0xFF9F43FF"
+            }
+           }
+          },
+          {
+           "id": "b64",
+           "def": "fill_triangle",
+           "args": {
+            "x1": {
+             "lit": "shipX"
+            },
+            "y1": {
+             "lit": "SHIP_Y - 8"
+            },
+            "x2": {
+             "lit": "shipX - 26"
+            },
+            "y2": {
+             "lit": "SHIP_Y + 18"
+            },
+            "x3": {
+             "lit": "shipX + 26"
+            },
+            "y3": {
+             "lit": "SHIP_Y + 18"
+            },
+            "color": {
+             "lit": "0x3B82F6FF"
+            }
+           }
+          },
+          {
+           "id": "b65",
+           "def": "fill_triangle",
+           "args": {
+            "x1": {
+             "lit": "shipX"
+            },
+            "y1": {
+             "lit": "SHIP_Y - 26"
+            },
+            "x2": {
+             "lit": "shipX - 13"
+            },
+            "y2": {
+             "lit": "SHIP_Y + 16"
+            },
+            "x3": {
+             "lit": "shipX + 13"
+            },
+            "y3": {
+             "lit": "SHIP_Y + 16"
+            },
+            "color": {
+             "lit": "0xE8EEFFFF"
+            }
+           }
+          },
+          {
+           "id": "b66",
+           "def": "fill_circle",
+           "args": {
+            "x": {
+             "lit": "shipX"
+            },
+            "y": {
+             "lit": "SHIP_Y - 1"
+            },
+            "r": {
+             "lit": "5"
+            },
+            "color": {
+             "lit": "0x38BDF8FF"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s76",
+      "x": 1040,
+      "y": 1564,
+      "blocks": [
+       {
+        "id": "b75",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawItems"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b74",
+        "def": "for_each",
+        "args": {
+         "name": {
+          "lit": "&it"
+         },
+         "list": {
+          "lit": "items"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b71",
+           "def": "if",
+           "args": {
+            "cond": {
+             "lit": "it.bad"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b70",
+              "def": "call",
+              "args": {
+               "a0": {
+                "lit": "it.x"
+               },
+               "a1": {
+                "lit": "it.y"
+               },
+               "a2": {
+                "lit": "it.r"
+               },
+               "a3": {
+                "lit": "it.angle"
+               }
+              },
+              "extra": {
+               "fid": "b60",
+               "title": "drawRock",
+               "argc": 4,
+               "optional": 0,
+               "labels": [
+                "x",
+                "y",
+                "r",
+                "angle"
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b73",
+           "def": "else",
+           "args": {},
+           "bodies": {
+            "body0": [
+             {
+              "id": "b72",
+              "def": "call",
+              "args": {
+               "a0": {
+                "lit": "it.x"
+               },
+               "a1": {
+                "lit": "it.y"
+               },
+               "a2": {
+                "lit": "it.r"
+               },
+               "a3": {
+                "lit": "it.angle"
+               },
+               "a4": {
+                "lit": "0xFFD84DFF"
+               }
+              },
+              "extra": {
+               "fid": "b55",
+               "title": "drawStar",
+               "argc": 5,
+               "optional": 0,
+               "labels": [
+                "x",
+                "y",
+                "r",
+                "angle",
+                "color"
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s84",
+      "x": 1040,
+      "y": 1920,
+      "blocks": [
+       {
+        "id": "b83",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "drawScore"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b77",
+        "def": "draw_text",
+        "args": {
+         "text": {
+          "lit": "\"スコア \" + to_string(score)"
+         },
+         "x": {
+          "lit": "16"
+         },
+         "y": {
+          "lit": "12"
+         },
+         "size": {
+          "lit": "24"
+         },
+         "color": {
+          "lit": "0xFFFFFFFF"
+         }
+        }
+       },
+       {
+        "id": "b79",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "combo >= 2"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b78",
+           "def": "draw_text",
+           "args": {
+            "text": {
+             "lit": "to_string(combo) + \" コンボ!\""
+            },
+            "x": {
+             "lit": "16"
+            },
+            "y": {
+             "lit": "44"
+            },
+            "size": {
+             "lit": "20"
+            },
+            "color": {
+             "lit": "0xFFD84DFF"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b80",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "残りライフ"
+         }
+        }
+       },
+       {
+        "id": "b82",
+        "def": "for",
+        "args": {
+         "type": {
+          "lit": "int"
+         },
+         "name": {
+          "lit": "i"
+         },
+         "start": {
+          "lit": "0"
+         },
+         "cond": {
+          "lit": "i < life"
+         },
+         "step": {
+          "lit": "i++"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b81",
+           "def": "fill_triangle",
+           "args": {
+            "x1": {
+             "lit": "610 - i * 28"
+            },
+            "y1": {
+             "lit": "14"
+            },
+            "x2": {
+             "lit": "600 - i * 28"
+            },
+            "y2": {
+             "lit": "36"
+            },
+            "x3": {
+             "lit": "620 - i * 28"
+            },
+            "y3": {
+             "lit": "36"
+            },
+            "color": {
+             "lit": "0x7DD3FCFF"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s97",
+      "x": 40,
+      "y": 1048,
+      "blocks": [
+       {
+        "id": "b96",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "resetGame"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b85",
+        "def": "list_clear",
+        "args": {
+         "list": {
+          "lit": "items"
+         }
+        }
+       },
+       {
+        "id": "b86",
+        "def": "list_clear",
+        "args": {
+         "list": {
+          "lit": "sparks"
+         }
+        }
+       },
+       {
+        "id": "b87",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "shipX"
+         },
+         "value": {
+          "lit": "320"
+         }
+        }
+       },
+       {
+        "id": "b88",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "shipVx"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b89",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "score"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b90",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "combo"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b91",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "life"
+         },
+         "value": {
+          "lit": "3"
+         }
+        }
+       },
+       {
+        "id": "b92",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "safe"
+         },
+         "value": {
+          "lit": "0"
+         }
+        }
+       },
+       {
+        "id": "b93",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "wait"
+         },
+         "value": {
+          "lit": "30"
+         }
+        }
+       },
+       {
+        "id": "b94",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "level"
+         },
+         "value": {
+          "lit": "1"
+         }
+        }
+       },
+       {
+        "id": "b95",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "scene"
+         },
+         "value": {
+          "lit": "Scene::Play"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s117",
+      "x": 40,
+      "y": 1554,
+      "blocks": [
+       {
+        "id": "b116",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "moveShip"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b102",
+        "def": "if",
+        "args": {
+         "cond": {
+          "blk": {
+           "id": "b100",
+           "def": "op_or",
+           "args": {
+            "a": {
+             "blk": {
+              "id": "b98",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Left\""
+               }
+              }
+             }
+            },
+            "b": {
+             "blk": {
+              "id": "b99",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"A\""
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b101",
+           "def": "sub_to",
+           "args": {
+            "target": {
+             "lit": "shipVx"
+            },
+            "value": {
+             "lit": "0.9"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b107",
+        "def": "if",
+        "args": {
+         "cond": {
+          "blk": {
+           "id": "b105",
+           "def": "op_or",
+           "args": {
+            "a": {
+             "blk": {
+              "id": "b103",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"Right\""
+               }
+              }
+             }
+            },
+            "b": {
+             "blk": {
+              "id": "b104",
+              "def": "key_held",
+              "args": {
+               "key": {
+                "lit": "\"D\""
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b106",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "shipVx"
+            },
+            "value": {
+             "lit": "0.9"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b108",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "マウスを押している間は、マウスの方へ動く"
+         }
+        }
+       },
+       {
+        "id": "b111",
+        "def": "if",
+        "args": {
+         "cond": {
+          "blk": {
+           "id": "b109",
+           "def": "mouse_held",
+           "args": {
+            "button": {
+             "lit": "\"left\""
+            }
+           }
+          }
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b110",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "shipVx"
+            },
+            "value": {
+             "lit": "clamp((mouse_x() - shipX) * 0.02, -0.9, 0.9)"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b112",
+        "def": "mul_to",
+        "args": {
+         "target": {
+          "lit": "shipVx"
+         },
+         "value": {
+          "lit": "0.88"
+         }
+        }
+       },
+       {
+        "id": "b113",
+        "def": "add_to",
+        "args": {
+         "target": {
+          "lit": "shipX"
+         },
+         "value": {
+          "lit": "shipVx"
+         }
+        }
+       },
+       {
+        "id": "b115",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "shipX"
+         },
+         "value": {
+          "blk": {
+           "id": "b114",
+           "def": "clamp",
+           "args": {
+            "x": {
+             "lit": "shipX"
+            },
+            "lo": {
+             "lit": "26"
+            },
+            "hi": {
+             "lit": "614"
+            }
+           }
+          }
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s131",
+      "x": 40,
+      "y": 2138,
+      "blocks": [
+       {
+        "id": "b130",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "addItem"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b118",
+        "def": "cpp_comment",
+        "args": {
+         "text": {
+          "lit": "少しずつ間隔が短く、落ちるのが速くなる"
+         }
+        }
+       },
+       {
+        "id": "b119",
+        "def": "dec",
+        "args": {
+         "target": {
+          "lit": "wait"
+         }
+        }
+       },
+       {
+        "id": "b129",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "wait <= 0"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b120",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "wait"
+            },
+            "value": {
+             "lit": "max(14, 44 - level * 3)"
+            }
+           }
+          },
+          {
+           "id": "b121",
+           "def": "decl",
+           "args": {
+            "type": {
+             "lit": "Item"
+            },
+            "name": {
+             "lit": "it"
+            },
+            "value": {
+             "lit": "Item{}"
+            }
+           }
+          },
+          {
+           "id": "b123",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "it.x"
+            },
+            "value": {
+             "blk": {
+              "id": "b122",
+              "def": "random_int",
+              "args": {
+               "a": {
+                "lit": "30"
+               },
+               "b": {
+                "lit": "610"
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "id": "b124",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "it.y"
+            },
+            "value": {
+             "lit": "-30"
+            }
+           }
+          },
+          {
+           "id": "b125",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "it.speed"
+            },
+            "value": {
+             "lit": "2 + level * 0.25 + random_double() * 1.5"
+            }
+           }
+          },
+          {
+           "id": "b126",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "it.bad"
+            },
+            "value": {
+             "lit": "random_int(1, 100) <= min(60, 25 + level * 4)"
+            }
+           }
+          },
+          {
+           "id": "b127",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "it.r"
+            },
+            "value": {
+             "lit": "it.bad ? 14 + random_double() * 12 : 15"
+            }
+           }
+          },
+          {
+           "id": "b128",
+           "def": "list_append",
+           "args": {
+            "list": {
+             "lit": "items"
+            },
+            "value": {
+             "lit": "it"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s156",
+      "x": 40,
+      "y": 2674,
+      "blocks": [
+       {
+        "id": "b155",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "updateItems"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b153",
+        "def": "for_each",
+        "args": {
+         "name": {
+          "lit": "&it"
+         },
+         "list": {
+          "lit": "items"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b132",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "it.y"
+            },
+            "value": {
+             "lit": "it.speed"
+            }
+           }
+          },
+          {
+           "id": "b133",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "it.angle"
+            },
+            "value": {
+             "lit": "0.04"
+            }
+           }
+          },
+          {
+           "id": "b148",
+           "def": "if",
+           "args": {
+            "cond": {
+             "blk": {
+              "id": "b134",
+              "def": "hit_circle",
+              "args": {
+               "x1": {
+                "lit": "it.x"
+               },
+               "y1": {
+                "lit": "it.y"
+               },
+               "r1": {
+                "lit": "it.r"
+               },
+               "x2": {
+                "lit": "shipX"
+               },
+               "y2": {
+                "lit": "SHIP_Y"
+               },
+               "r2": {
+                "lit": "18"
+               }
+              }
+             }
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b140",
+              "def": "if",
+              "args": {
+               "cond": {
+                "lit": "!it.bad"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b135",
+                 "def": "cpp_comment",
+                 "args": {
+                  "text": {
+                   "lit": "星を取った。コンボが続くほど点が高い"
+                  }
+                 }
+                },
+                {
+                 "id": "b136",
+                 "def": "inc",
+                 "args": {
+                  "target": {
+                   "lit": "combo"
+                  }
+                 }
+                },
+                {
+                 "id": "b137",
+                 "def": "add_to",
+                 "args": {
+                  "target": {
+                   "lit": "score"
+                  },
+                  "value": {
+                   "lit": "10 * min(combo, 10)"
+                  }
+                 }
+                },
+                {
+                 "id": "b138",
+                 "def": "call",
+                 "args": {
+                  "a0": {
+                   "lit": "it.x"
+                  },
+                  "a1": {
+                   "lit": "it.y"
+                  },
+                  "a2": {
+                   "lit": "0xFFD84DFF"
+                  },
+                  "a3": {
+                   "lit": "14"
+                  }
+                 },
+                 "extra": {
+                  "fid": "b41",
+                  "title": "burst",
+                  "argc": 4,
+                  "optional": 0,
+                  "labels": [
+                   "x",
+                   "y",
+                   "color",
+                   "n"
+                  ]
+                 }
+                },
+                {
+                 "id": "b139",
+                 "def": "set",
+                 "args": {
+                  "target": {
+                   "lit": "it.y"
+                  },
+                  "value": {
+                   "lit": "1000"
+                  }
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "id": "b147",
+              "def": "else_if",
+              "args": {
+               "cond": {
+                "lit": "safe == 0"
+               }
+              },
+              "bodies": {
+               "body0": [
+                {
+                 "id": "b141",
+                 "def": "cpp_comment",
+                 "args": {
+                  "text": {
+                   "lit": "いん石に当たった"
+                  }
+                 }
+                },
+                {
+                 "id": "b142",
+                 "def": "dec",
+                 "args": {
+                  "target": {
+                   "lit": "life"
+                  }
+                 }
+                },
+                {
+                 "id": "b143",
+                 "def": "set",
+                 "args": {
+                  "target": {
+                   "lit": "combo"
+                  },
+                  "value": {
+                   "lit": "0"
+                  }
+                 }
+                },
+                {
+                 "id": "b144",
+                 "def": "set",
+                 "args": {
+                  "target": {
+                   "lit": "safe"
+                  },
+                  "value": {
+                   "lit": "90"
+                  }
+                 }
+                },
+                {
+                 "id": "b145",
+                 "def": "call",
+                 "args": {
+                  "a0": {
+                   "lit": "shipX"
+                  },
+                  "a1": {
+                   "lit": "SHIP_Y"
+                  },
+                  "a2": {
+                   "lit": "0xFF6B6BFF"
+                  },
+                  "a3": {
+                   "lit": "40"
+                  }
+                 },
+                 "extra": {
+                  "fid": "b41",
+                  "title": "burst",
+                  "argc": 4,
+                  "optional": 0,
+                  "labels": [
+                   "x",
+                   "y",
+                   "color",
+                   "n"
+                  ]
+                 }
+                },
+                {
+                 "id": "b146",
+                 "def": "set",
+                 "args": {
+                  "target": {
+                   "lit": "it.y"
+                  },
+                  "value": {
+                   "lit": "1000"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "id": "b152",
+           "def": "else_if",
+           "args": {
+            "cond": {
+             "lit": "!it.bad && it.y > 495 && it.y < 900"
+            }
+           },
+           "bodies": {
+            "body0": [
+             {
+              "id": "b149",
+              "def": "cpp_comment",
+              "args": {
+               "text": {
+                "lit": "星を取りのがすと、コンボが切れる"
+               }
+              }
+             },
+             {
+              "id": "b150",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "combo"
+               },
+               "value": {
+                "lit": "0"
+               }
+              }
+             },
+             {
+              "id": "b151",
+              "def": "set",
+              "args": {
+               "target": {
+                "lit": "it.y"
+               },
+               "value": {
+                "lit": "1000"
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b154",
+        "def": "remove_if",
+        "args": {
+         "list": {
+          "lit": "items"
+         },
+         "f": {
+          "lit": "[](const Item& it) { return it.y > 520; }"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s165",
+      "x": 40,
+      "y": 3694,
+      "blocks": [
+       {
+        "id": "b164",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "updateSparks"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b162",
+        "def": "for_each",
+        "args": {
+         "name": {
+          "lit": "&s"
+         },
+         "list": {
+          "lit": "sparks"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b157",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "s.x"
+            },
+            "value": {
+             "lit": "s.vx"
+            }
+           }
+          },
+          {
+           "id": "b158",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "s.y"
+            },
+            "value": {
+             "lit": "s.vy"
+            }
+           }
+          },
+          {
+           "id": "b159",
+           "def": "add_to",
+           "args": {
+            "target": {
+             "lit": "s.vy"
+            },
+            "value": {
+             "lit": "0.08"
+            }
+           }
+          },
+          {
+           "id": "b160",
+           "def": "sub_to",
+           "args": {
+            "target": {
+             "lit": "s.size"
+            },
+            "value": {
+             "lit": "0.14"
+            }
+           }
+          },
+          {
+           "id": "b161",
+           "def": "fill_circle",
+           "args": {
+            "x": {
+             "lit": "s.x"
+            },
+            "y": {
+             "lit": "s.y"
+            },
+            "r": {
+             "lit": "max(0.0, s.size)"
+            },
+            "color": {
+             "lit": "s.color"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b163",
+        "def": "remove_if",
+        "args": {
+         "list": {
+          "lit": "sparks"
+         },
+         "f": {
+          "lit": "[](const Spark& s) { return s.size <= 0; }"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "s180",
+      "x": 40,
+      "y": 4078,
+      "blocks": [
+       {
+        "id": "b179",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "playGame"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b166",
+        "def": "set",
+        "args": {
+         "target": {
+          "lit": "level"
+         },
+         "value": {
+          "lit": "min(12, 1 + score / 400)"
+         }
+        }
+       },
+       {
+        "id": "b168",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "safe > 0"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b167",
+           "def": "dec",
+           "args": {
+            "target": {
+             "lit": "safe"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": "b169",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b116",
+         "title": "moveShip",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b170",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b130",
+         "title": "addItem",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b171",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b155",
+         "title": "updateItems",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b172",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b75",
+         "title": "drawItems",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b173",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b68",
+         "title": "drawShip",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b174",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b83",
+         "title": "drawScore",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b178",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "life <= 0"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b176",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "best"
+            },
+            "value": {
+             "blk": {
+              "id": "b175",
+              "def": "max",
+              "args": {
+               "a": {
+                "lit": "best"
+               },
+               "b": {
+                "lit": "score"
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "id": "b177",
+           "def": "set",
+           "args": {
+            "target": {
+             "lit": "scene"
+            },
+            "value": {
+             "lit": "Scene::Over"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s188",
+      "x": 40,
+      "y": 4672,
+      "blocks": [
+       {
+        "id": "b187",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "showTitle"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b181",
+        "def": "call",
+        "args": {
+         "a0": {
+          "lit": "320"
+         },
+         "a1": {
+          "lit": "130"
+         },
+         "a2": {
+          "lit": "46"
+         },
+         "a3": {
+          "lit": "frame_count() * 0.02"
+         },
+         "a4": {
+          "lit": "0xFFD84DFF"
+         }
+        },
+        "extra": {
+         "fid": "b55",
+         "title": "drawStar",
+         "argc": 5,
+         "optional": 0,
+         "labels": [
+          "x",
+          "y",
+          "r",
+          "angle",
+          "color"
+         ]
+        }
+       },
+       {
+        "id": "b182",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"流れ星キャッチ\""
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "220"
+         },
+         "size": {
+          "lit": "52"
+         },
+         "color": {
+          "lit": "0xFFFFFFFF"
+         }
+        }
+       },
+       {
+        "id": "b183",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"星を集めて、いん石をよけよう\""
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "278"
+         },
+         "size": {
+          "lit": "22"
+         },
+         "color": {
+          "lit": "0xB9C6F2FF"
+         }
+        }
+       },
+       {
+        "id": "b184",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"← → か A D、またはマウスを押して動かす\""
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "318"
+         },
+         "size": {
+          "lit": "18"
+         },
+         "color": {
+          "lit": "0x8EA0D8FF"
+         }
+        }
+       },
+       {
+        "id": "b186",
+        "def": "if",
+        "args": {
+         "cond": {
+          "lit": "frame_count() % 60 < 40"
+         }
+        },
+        "bodies": {
+         "body0": [
+          {
+           "id": "b185",
+           "def": "draw_text_center",
+           "args": {
+            "text": {
+             "lit": "\"Space かクリックでスタート\""
+            },
+            "x": {
+             "lit": "320"
+            },
+            "y": {
+             "lit": "390"
+            },
+            "size": {
+             "lit": "24"
+            },
+            "color": {
+             "lit": "0xFFD84DFF"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": "s196",
+      "x": 40,
+      "y": 5020,
+      "blocks": [
+       {
+        "id": "b195",
+        "def": "func_def",
+        "args": {
+         "ret": {
+          "lit": "void"
+         },
+         "name": {
+          "lit": "showOver"
+         },
+         "params": {
+          "lit": ""
+         }
+        }
+       },
+       {
+        "id": "b189",
+        "def": "call",
+        "args": {},
+        "extra": {
+         "fid": "b75",
+         "title": "drawItems",
+         "argc": 0,
+         "optional": 0,
+         "labels": []
+        }
+       },
+       {
+        "id": "b190",
+        "def": "fill_rect",
+        "args": {
+         "x": {
+          "lit": "0"
+         },
+         "y": {
+          "lit": "0"
+         },
+         "w": {
+          "lit": "640"
+         },
+         "h": {
+          "lit": "480"
+         },
+         "color": {
+          "lit": "0x00000099"
+         }
+        }
+       },
+       {
+        "id": "b191",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"ゲームオーバー\""
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "150"
+         },
+         "size": {
+          "lit": "48"
+         },
+         "color": {
+          "lit": "0xFF8A8AFF"
+         }
+        }
+       },
+       {
+        "id": "b192",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"スコア \" + to_string(score)"
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "225"
+         },
+         "size": {
+          "lit": "34"
+         },
+         "color": {
+          "lit": "0xFFFFFFFF"
+         }
+        }
+       },
+       {
+        "id": "b193",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"ベスト \" + to_string(best)"
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "272"
+         },
+         "size": {
+          "lit": "24"
+         },
+         "color": {
+          "lit": "0xFFD84DFF"
+         }
+        }
+       },
+       {
+        "id": "b194",
+        "def": "draw_text_center",
+        "args": {
+         "text": {
+          "lit": "\"Space でもう一度\""
+         },
+         "x": {
+          "lit": "320"
+         },
+         "y": {
+          "lit": "360"
+         },
+         "size": {
+          "lit": "24"
+         },
+         "color": {
+          "lit": "0xB9C6F2FF"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "costumes": []
+  }
+ ]
+}

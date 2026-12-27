@@ -1,0 +1,23 @@
+// 設計書の例をそのまま書いたもの。エラーなしで通る。
+struct 弾#s1 {
+  x#a: double = 0.0
+  y#b: double = 0.0
+}
+global 弾リスト#g1: list<弾#s1>
+
+func 探す#f1(xs#p1: list<int>, 目標#p2: int) -> int {
+  for var i#v1: int = 0; i#v1 < len(xs#p1); i#v1 += 1 {
+    if xs#p1[i#v1] == 目標#p2 { return i#v1 }
+  }
+  return -1
+}
+
+main {
+  var px#v2: double = 320.0
+  var vx#v3: double = 1.5
+  var hit#v4: int = 探す#f1(list<int>[3, 5, 8], 5)
+  while true {
+    px#v2 += vx#v3
+    wait_frame
+  }
+}
