@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLatch - Build C++ with blocks</title>
+<meta name="description" content="CLatch is a desktop editor for building real C++ with Scratch-style blocks. It runs on Windows and Linux.">
+<meta property="og:title" content="CLatch - Build C++ with blocks">
+<meta property="og:description" content="Build real C++ with Scratch-style blocks. 2D or 3D, snap it together and run it.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haru114210.github.io/clatch/img/ball.jpg">
+<link rel="canonical" href="https://haru114210.github.io/clatch/en/">
+<link rel="alternate" hreflang="ja" href="https://haru114210.github.io/clatch/">
+<link rel="alternate" hreflang="en" href="https://haru114210.github.io/clatch/en/">
+<link rel="icon" href="../img/icon.png">
+<style>
+:root { color-scheme: dark; --bg: #13151f; --panel: #1f2131; --deep: #0d0f13; --line: #343853; --fg: #e8e9f2; --fg2: #bcc0d6; --fg3: #979cb8; --pri: #5d61da; --pri2: #7a7ef0; --lit: #c0c3ff; --pop: #ffb454; --cut: 14px; --mono: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, monospace; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/1.85 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif; line-break: strict; }
+a { color: var(--lit); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--pop); outline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; }
+.wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+h1, h2, h3 { line-height: 1.3; margin: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+h2 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); font-weight: 800; }
+p { margin: 0; }
+/* 角を切った形は、エディタのボタンと同じ */
+.cut { clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; }
+.bar img { width: 172px; }
+.bar nav { display: flex; gap: 24px; font-size: .95rem; }
+.bar nav a { white-space: nowrap; color: var(--fg2); text-decoration: none; padding: 6px 0; }
+.bar nav a:hover { color: var(--fg); text-decoration: underline; }
+
+.hero { padding: 48px 0 36px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px 56px; align-items: end; }
+.hero h1 span { display: block; white-space: nowrap; }
+.hero h1 { font-size: clamp(1.9rem, 5.1vw, 3.9rem); font-weight: 900; line-height: 1.16; letter-spacing: -.01em; }
+.hero p { color: var(--fg2); max-width: 32em; }
+.go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.btn { --cut: 11px; display: inline-block; padding: 13px 26px; font-weight: 700; text-decoration: none; color: #fff; background: var(--pri); }
+.btn:hover { background: var(--pri2); }
+.btn.sub { background: #343853; }
+.btn.sub:hover { background: #454a6e; }
+.small { font-size: .88rem; color: var(--fg3); margin-top: 12px; }
+
+.demo { --cut: 20px; background: var(--line); padding: 1px; }
+.demo > div { --cut: 20px; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); }
+.side { min-width: 0; padding: 18px 26px 24px; }
+.side + .side { background: #171925; }
+.side h2 { font-size: .92rem; font-weight: 700; line-height: 1.5; color: var(--fg3); margin-bottom: 10px; }
+.stack { position: relative; height: calc(314 * 1px); overflow: hidden; }
+.piece { position: absolute; left: 0; top: calc(var(--y) * 1px); }
+.piece svg { display: block; overflow: visible; }
+.code { font: 400 1rem/1.95 var(--mono); margin: 0; overflow-x: auto; }
+.ln { display: block; white-space: pre; padding: 0 10px; border-left: 3px solid transparent; }
+.ln i { font-style: normal; } .ln .k { color: #8fb8ff; } .ln .n { color: #ffb48a; } .ln .c { color: var(--fg3); }
+.piece, .ln { transition: opacity .15s; }
+.demo.pick .piece:not(.on), .demo.pick .ln:not(.on) { opacity: .32; }
+.ln.on { border-color: var(--pop); }
+.again { font: inherit; font-size: .9rem; color: var(--lit); background: none; border: 0; padding: 8px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 10px; color: var(--fg3); font-size: .92rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .play .piece { animation: latch .5s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(.35s + var(--i) * .5s); }
+  .play .ln { animation: show .25s ease-out backwards; animation-delay: calc(.7s + var(--i) * .5s); }
+  @keyframes latch { from { opacity: 0; transform: translate(46px, 26px); } }
+  @keyframes show { from { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .again { display: none; } }
+
+section { padding: 88px 0 0; }
+.lead { color: var(--fg2); max-width: 38em; margin-top: 12px; }
+.shot { --cut: 20px; margin-top: 30px; background: var(--line); padding: 1px; }
+.shot img { --cut: 20px; width: 100%; }
+
+.can { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 56px; margin-top: 34px; }
+.can h3 { font-size: 1.2rem; margin-bottom: 6px; }
+.can p { color: var(--fg2); }
+.can code, .steps code, .ask code { font-family: var(--mono); font-size: .93em; background: #2a2d42; padding: 2px 7px; }
+
+.games { display: grid; grid-template-columns: repeat(6, 1fr); gap: 26px 20px; margin-top: 30px; }
+.games figure { margin: 0; grid-column: span 2; }
+.games figure.big { grid-column: span 4; grid-row: span 2; }
+.games img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.games .big img { aspect-ratio: 8 / 5; }
+.games figcaption { margin-top: 10px; font-size: .95rem; line-height: 1.6; color: var(--fg2); }
+.games b { display: block; color: var(--fg); }
+
+.start { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 30px; }
+.box { --cut: 16px; background: var(--panel); padding: 28px 30px 30px; min-width: 0; }
+.steps { margin: 14px 0 0; padding-left: 1.4em; }
+.steps li { margin-top: 8px; padding-left: 4px; }
+.steps li::marker { color: var(--pop); font-weight: 700; }
+pre.cmd { font: 400 .92rem/1.7 var(--mono); background: var(--deep); padding: 10px 14px; margin: 8px 0 0; overflow-x: auto; }
+
+.ask { margin-top: 26px; border-top: 1px solid var(--line); }
+.ask details { border-bottom: 1px solid var(--line); }
+.ask summary { cursor: pointer; padding: 16px 4px; font-weight: 700; }
+.ask summary:hover { color: var(--lit); }
+.ask p { padding: 0 4px 20px 1.3em; color: var(--fg2); max-width: 44em; }
+footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--fg3); font-size: .92rem; display: flex; flex-wrap: wrap; gap: 6px 26px; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; padding-top: 28px; }
+  .demo > div, .can, .start { grid-template-columns: 1fr; }
+  .games { grid-template-columns: 1fr 1fr; } .games figure { grid-column: span 1; } .games figure.big { grid-column: span 2; }
+  section { padding-top: 68px; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .bar img { width: 136px; } .bar nav { gap: 14px; font-size: .88rem; } .bar .gh { display: none; }
+  .side { padding: 16px 16px 18px; } .code { font-size: .84rem; } .ln { padding: 0 6px; }
+  .stack { height: calc(314 * .82px); } .stack .in { transform: scale(.82); transform-origin: 0 0; }
+  .box { padding: 24px 20px; } .btn { padding: 13px 20px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <a href="./"><img src="../img/clatch.svg" alt="CLatch" width="505" height="117"></a>
+    <nav><a href="#samples">Samples</a><a href="#start">Start</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a><a href="../" lang="ja" hreflang="ja">日本語</a></nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1><span>Snap blocks.</span><span>Run real C++.</span></h1>
+      <div>
+        <p>CLatch is an editor where you build real C++ out of Scratch-style blocks. It's a path from blocks to written code.</p>
+        <div class="go"><a class="btn cut" href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">Download (zip)</a><a class="btn sub cut" href="#start">How to start</a></div>
+        <p class="small">Free, about 4 MB, for Windows and Linux. The editor itself is in Japanese only for now.</p>
+      </div>
+    </div>
+
+    <div class="demo cut play" id="demo"><div class="cut">
+      <div class="side"><h2>Your blocks</h2><div class="stack" role="img" aria-label="Four blocks that add up the even numbers from 1 to 10 and print the total"><div class="in"><div class="piece" style="--y:0;--i:0"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="560" height="80" viewBox="0 0 560 80">
+<path d="M 3 28 C 13 18 33 14 59 14 C 85 14 105 18 115 28 H 148 A 5 5 0 0 1 153 33 V 59 A 5 5 0 0 1 148 64 H 43 L 39 68 H 23 L 19 64 H 8 A 5 5 0 0 1 3 59 Z" fill="#22262e" stroke="#8b919a" stroke-width="1.5"/>
+<text x="15" y="51" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">int main()</text>
+</svg></div><div class="piece" style="--y:50;--i:1"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="560" height="66" viewBox="0 0 560 66">
+<path d="M 3 19 A 5 5 0 0 1 8 14 H 19 L 23 18 H 39 L 43 14 H 150.53 A 5 5 0 0 1 155.53 19 V 45 A 5 5 0 0 1 150.53 50 H 43 L 39 54 H 23 L 19 50 H 8 A 5 5 0 0 1 3 45 Z" fill="#22262e" stroke="#d46e41" stroke-width="1.5"/>
+<path d="M 20 22 H 40.863 A 5 5 0 0 1 45.863 27 V 37 A 5 5 0 0 1 40.863 42 H 20 A 5 5 0 0 1 15 37 V 27 A 5 5 0 0 1 20 22 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="22" y="36" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="11" fill="#8ea7ec" xml:space="preserve" font-weight="bold">int</text>
+<path d="M 57.863 20 H 91.41 A 6 6 0 0 1 97.41 26 V 38 A 6 6 0 0 1 91.41 44 H 57.863 A 6 6 0 0 1 51.863 38 V 26 A 6 6 0 0 1 57.863 20 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="59.863" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#f3f4f6" xml:space="preserve" font-weight="bold">sum</text>
+<text x="103.41" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">=</text>
+<path d="M 123.53 20 H 137.53 A 6 6 0 0 1 143.53 26 V 38 A 6 6 0 0 1 137.53 44 H 123.53 A 6 6 0 0 1 117.53 38 V 26 A 6 6 0 0 1 123.53 20 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="125.53" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">0</text>
+</svg></div><div class="piece" style="--y:86;--i:2"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="560" height="182" viewBox="0 0 560 182">
+<path d="M 3 19 A 5 5 0 0 1 8 14 H 19 L 23 18 H 39 L 43 14 H 329.14300000000003 A 5 5 0 0 1 334.14300000000003 19 V 50 H 59 L 55 54 H 39 L 35 50 H 19 V 144 H 334.14300000000003 V 161 A 5 5 0 0 1 329.14300000000003 166 H 43 L 39 170 H 23 L 19 166 H 8 A 5 5 0 0 1 3 161 Z" fill="#22262e" stroke="#7f82db" stroke-width="1.5"/>
+<text x="15" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">for (</text>
+<path d="M 62.68 22 H 83.543 A 5 5 0 0 1 88.543 27 V 37 A 5 5 0 0 1 83.543 42 H 62.68 A 5 5 0 0 1 57.68 37 V 27 A 5 5 0 0 1 62.68 22 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="64.68" y="36" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="11" fill="#8ea7ec" xml:space="preserve" font-weight="bold">int</text>
+<path d="M 100.543 20 H 114.543 A 6 6 0 0 1 120.543 26 V 38 A 6 6 0 0 1 114.543 44 H 100.543 A 6 6 0 0 1 94.543 38 V 26 A 6 6 0 0 1 100.543 20 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="102.543" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#f3f4f6" xml:space="preserve" font-weight="bold">i</text>
+<text x="126.543" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">=</text>
+<path d="M 146.663 20 H 160.663 A 6 6 0 0 1 166.663 26 V 38 A 6 6 0 0 1 160.663 44 H 146.663 A 6 6 0 0 1 140.663 38 V 26 A 6 6 0 0 1 146.663 20 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="148.663" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">1</text>
+<text x="172.663" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">;</text>
+<path d="M 191.863 20 H 246.383 L 255.383 32 L 246.383 44 H 191.863 L 182.863 32 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="196.863" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">i &lt;= 10</text>
+<text x="261.38300000000004" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">;</text>
+<path d="M 277.583 20 H 302.023 A 6 6 0 0 1 308.023 26 V 38 A 6 6 0 0 1 302.023 44 H 277.583 A 6 6 0 0 1 271.583 38 V 26 A 6 6 0 0 1 277.583 20 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="279.583" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">i++</text>
+<text x="314.023" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">)</text>
+<path d="M 19 55 A 5 5 0 0 1 24 50 H 35 L 39 54 H 55 L 59 50 H 171.8 A 5 5 0 0 1 176.8 55 V 86 H 75 L 71 90 H 55 L 51 86 H 35 V 122 H 176.8 V 139 A 5 5 0 0 1 171.8 144 H 59 L 55 148 H 39 L 35 144 H 24 A 5 5 0 0 1 19 139 Z" fill="#22262e" stroke="#7f82db" stroke-width="1.5"/>
+<text x="31" y="73" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">if (</text>
+<path d="M 70.64 56 H 141.68 L 150.68 68 L 141.68 80 H 70.64 L 61.64 68 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="75.64" y="73" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">i % 2 == 0</text>
+<text x="156.68" y="73" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">)</text>
+<path d="M 35 91 A 5 5 0 0 1 40 86 H 51 L 55 90 H 71 L 75 86 H 152.38 A 5 5 0 0 1 157.38 91 V 117 A 5 5 0 0 1 152.38 122 H 75 L 71 126 H 55 L 51 122 H 40 A 5 5 0 0 1 35 117 Z" fill="#22262e" stroke="#d46e41" stroke-width="1.5"/>
+<path d="M 53 92 H 85.14 A 6 6 0 0 1 91.14 98 V 110 A 6 6 0 0 1 85.14 116 H 53 A 6 6 0 0 1 47 110 V 98 A 6 6 0 0 1 53 92 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="55" y="109" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">sum</text>
+<text x="97.14" y="109" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">+=</text>
+<path d="M 125.38 92 H 139.38 A 6 6 0 0 1 145.38 98 V 110 A 6 6 0 0 1 139.38 116 H 125.38 A 6 6 0 0 1 119.38 110 V 98 A 6 6 0 0 1 125.38 92 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="127.38" y="109" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">i</text>
+</svg></div><div class="piece" style="--y:238;--i:3"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="560" height="66" viewBox="0 0 560 66">
+<path d="M 3 19 A 5 5 0 0 1 8 14 H 19 L 23 18 H 39 L 43 14 H 100.14 A 5 5 0 0 1 105.14 19 V 45 A 5 5 0 0 1 100.14 50 H 43 L 39 54 H 23 L 19 50 H 8 A 5 5 0 0 1 3 45 Z" fill="#22262e" stroke="#499b91" stroke-width="1.5"/>
+<text x="15" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#ffffff" xml:space="preserve">表示</text>
+<path d="M 55 20 H 87.14 A 6 6 0 0 1 93.14 26 V 38 A 6 6 0 0 1 87.14 44 H 55 A 6 6 0 0 1 49 38 V 26 A 6 6 0 0 1 55 20 Z" fill="#0d0f12" stroke="#4a5260" stroke-width="1"/>
+<text x="57" y="37" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif" font-size="14" fill="#e6e9ee" xml:space="preserve">sum</text>
+</svg></div></div></div></div>
+      <div class="side"><h2>The C++ you get</h2><pre class="code"><span class="ln" data-p="0" style="--i:0"><i class="k">int</i> main() {</span><span class="ln" data-p="1" style="--i:1">  <i class="k">int</i> sum = <i class="n">0</i>;</span><span class="ln" data-p="2" style="--i:2">  <i class="k">for</i> (<i class="k">int</i> i = <i class="n">1</i>; i &lt;= <i class="n">10</i>; i++) {</span><span class="ln" data-p="2" style="--i:2">    <i class="k">if</i> (i % <i class="n">2</i> == <i class="n">0</i>) {</span><span class="ln" data-p="2" style="--i:2">      sum += i;</span><span class="ln" data-p="2" style="--i:2">    }</span><span class="ln" data-p="2" style="--i:2">  }</span><span class="ln" data-p="3" style="--i:3">  std::cout &lt;&lt; sum &lt;&lt; '\n';</span><span class="ln" data-p="0" style="--i:0">}</span></pre></div>
+    </div></div>
+    <div class="note"><span>Touch a block or a line to light up its match.</span><button class="again" id="again" type="button">Snap it again</button></div>
+
+    <section>
+      <h2>Everything in one window</h2>
+      <p class="lead">Drag blocks from the left, snap them together, and press the green Run button (実行). You can draw costumes and edit sounds in the same window.</p>
+      <div class="shot cut"><img class="cut" src="../img/editor.jpg" width="1600" height="1029" alt="The CLatch window: the block palette on the left, a program in the middle, sprites and functions on the right"></div>
+      <div class="can">
+        <div><h3>Read the code right away</h3><p>The codes tab shows ordinary, readable C++. Double-click a line to jump to the block it came from.</p></div>
+        <div><h3>See your variables as it runs</h3><p>Pause where you set a mark, or go one step at a time. Mistakes are shown on the block you need to fix (messages are in Japanese).</p></div>
+        <div><h3>C++ beyond the basics</h3><p>Classes, templates, pointers, lambdas, <code>vector</code> and <code>map</code> all have blocks. For anything else, there's a block where you type C++ directly.</p></div>
+        <div><h3>3D with shadows, and GPU computing</h3><p>Place boxes and balls, and depth and shadows are handled for you. There's also a block that computes every pixel on the GPU.</p></div>
+      </div>
+    </section>
+
+    <section id="samples">
+      <h2>Samples</h2>
+      <p class="lead">All six were built in CLatch. Open them from “load ▾” in the editor to look inside and change them.</p>
+      <div class="games">
+        <figure class="big"><img class="cut" src="../img/ball.jpg" width="960" height="600" alt="A crane swinging a wrecking ball at walking buildings" loading="lazy"><figcaption><b>Wrecking Ball 3D</b>Smash the buildings walking toward you with a crane's wrecking ball. Sound effects included.</figcaption></figure>
+        <figure><img class="cut" src="../img/coin.jpg" width="640" height="480" alt="A side-scroller where a robot collects coins on top of bricks" loading="lazy"><figcaption><b>Coin Jump</b>A run-and-jump platformer.</figcaption></figure>
+        <figure><img class="cut" src="../img/star.jpg" width="640" height="480" alt="A game where a rocket dodges meteors and catches stars" loading="lazy"><figcaption><b>Star Catch</b>Catch stars, dodge meteors.</figcaption></figure>
+        <figure><img class="cut" src="../img/donut.jpg" width="640" height="480" alt="A pink and blue 3D donut" loading="lazy"><figcaption><b>3D Donut</b>A solid shape computed from scratch.</figcaption></figure>
+        <figure><img class="cut" src="../img/suzanne.jpg" width="640" height="480" alt="A 3D model of a monkey's head" loading="lazy"><figcaption><b>Suzanne</b>Reads a 3D model file and draws it.</figcaption></figure>
+        <figure><img class="cut" src="../img/wave.jpg" width="640" height="480" alt="Ripples spreading across water" loading="lazy"><figcaption><b>Water Waves</b>76,800 cells of waves, computed on the GPU.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="start">
+      <h2>Get started</h2>
+      <p class="lead">You need Node.js and g++. If something is missing, CLatch tells you how to install it (in Japanese).</p>
+      <div class="start">
+        <div class="box cut"><h3>Windows</h3><ol class="steps"><li>Install <a href="https://nodejs.org/en/download">Node.js</a> (22.12 or later).</li><li>Download the <a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> and extract all of it.</li><li>Double-click <code>start.bat</code>.</li><li>If g++ or SDL3 is missing, follow the steps on screen.</li></ol></div>
+        <div class="box cut"><h3>Linux</h3><ol class="steps"><li>Install <a href="https://nodejs.org/en/download">Node.js</a> (22.12 or later) and g++.<pre class="cmd">sudo apt install -y g++</pre></li><li>Download the <a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> and extract all of it.</li><li>In that folder, run:<pre class="cmd">bash start.sh</pre></li></ol></div>
+      </div>
+      <p class="small">The first start can take a few minutes while it fetches its parts.</p>
+    </section>
+
+    <section>
+      <h2>Questions</h2>
+      <div class="ask">
+        <details><summary>Does it work on a Mac?</summary><p>Not for now. It hasn't been tested there, and running programs is expected to fail.</p></details>
+        <details><summary>Can I share the games I make?</summary><p>On Windows, you can export a folder, a zip or a single exe. The other person doesn't need CLatch or g++. There's no export for Linux yet.</p></details>
+        <details><summary>Can it open Scratch projects?</summary><p>Not yet.</p></details>
+        <details><summary>Can I use the code, or share a modified version?</summary><p>Yes. It's under the MIT License: keep the author's name and the license text, and you're free to use it.</p></details>
+        <details><summary>What if it doesn't work?</summary><p>Open an <a href="https://github.com/haru114210/clatch/issues">issue on GitHub</a> with the message you see and the OS you use.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><span>CLatch</span><span>MIT License</span><a href="https://github.com/haru114210/clatch">View on GitHub</a></footer>
+</div>
+<script>
+const demo = document.getElementById("demo"), parts = [...demo.querySelectorAll(".piece")], lines = [...demo.querySelectorAll(".ln")];
+const pick = (i) => { demo.classList.toggle("pick", i >= 0); parts.forEach((p, k) => p.classList.toggle("on", k === i)); lines.forEach((l) => l.classList.toggle("on", +l.dataset.p === i)); };
+parts.forEach((p, i) => p.addEventListener("pointerenter", () => pick(i)));
+lines.forEach((l) => l.addEventListener("pointerenter", () => pick(+l.dataset.p)));
+demo.addEventListener("pointerleave", () => pick(-1));
+document.getElementById("again").addEventListener("click", () => { pick(-1); demo.classList.remove("play"); void demo.offsetWidth; demo.classList.add("play"); });
+</script>
+</body>
+</html>

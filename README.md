@@ -1,5 +1,7 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="editor/logo/clatch.png"><img src="editor/logo/clatch-light.png" alt="CLatch" width="420"></picture>
 
+日本語 | [English](README.en.md)
+
 # CLatch — C++学習用ブロックエディタ
 
 読みは「クラッチ」。前の名前は BlockLab。前の名前のときのプロジェクト (`.blocklab.json`)・設定・自動保存・バックパックは、そのまま使える。
@@ -148,6 +150,9 @@ zip でもらったときは、先に全部展開する。
 - クラスの関数の中では、`Enemy::hit(n)` で親クラスの関数を、`Enemy::hp` で親クラスの変数を使える (親と子の両方に同じ名前の変数があるときは、まだ使えない)
 - 後ろに付ける `++` は、名前を `operator ++`、引数を `int` にした関数で作る。`[*this]` は、そのときの自分の写しを持つ
 - 範囲 for は、`for (double x : xs)` や `for (const string& s : names)` のように、型を書ける
+
+### ホームページ
+`docs/` にある (日本語は `docs/index.html`、英語は `docs/en/`)。直すときは `home/page.html` と英語の訳 `home/en.mjs` を変えて、`node home/page.mjs` で作り直す。訳が足りないと、止まって知らせる。
 
 ### まだのもの
 - C++ では、自由な関数の演算子の template (`template <typename T> ostream& operator << (ostream& os, const Box<T>& o)`)、`template <typename T> operator T()`、template のコンストラクタの `explicit`、static や virtual の関数の `noexcept`、`noexcept(条件)`。「C++ { }」のブロックに書けば使える

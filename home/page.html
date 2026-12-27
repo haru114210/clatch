@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLatch - ブロックで組む C++ エディタ</title>
+<meta name="description" content="CLatch (クラッチ) は、Scratch のようなブロックで本物の C++ を組むデスクトップエディタです。Windows と Linux で動きます。">
+<meta property="og:title" content="CLatch - ブロックで組む C++ エディタ">
+<meta property="og:description" content="Scratch のようなブロックで、本物の C++ を組む。2D も 3D も、組んだらそのまま動く。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haru114210.github.io/clatch/img/ball.jpg">
+<link rel="canonical" href="https://haru114210.github.io/clatch/{{PATH}}">
+<link rel="alternate" hreflang="ja" href="https://haru114210.github.io/clatch/">
+<link rel="alternate" hreflang="en" href="https://haru114210.github.io/clatch/en/">
+<link rel="icon" href="{{IMG}}img/icon.png">
+<style>
+:root { color-scheme: dark; --bg: #13151f; --panel: #1f2131; --deep: #0d0f13; --line: #343853; --fg: #e8e9f2; --fg2: #bcc0d6; --fg3: #979cb8; --pri: #5d61da; --pri2: #7a7ef0; --lit: #c0c3ff; --pop: #ffb454; --cut: 14px; --mono: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, monospace; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/1.85 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif; line-break: strict; }
+a { color: var(--lit); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--pop); outline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; }
+.wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+h1, h2, h3 { line-height: 1.3; margin: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+h2 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); font-weight: 800; }
+p { margin: 0; }
+/* 角を切った形は、エディタのボタンと同じ */
+.cut { clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; }
+.bar img { width: 172px; }
+.bar nav { display: flex; gap: 24px; font-size: .95rem; }
+.bar nav a { white-space: nowrap; color: var(--fg2); text-decoration: none; padding: 6px 0; }
+.bar nav a:hover { color: var(--fg); text-decoration: underline; }
+
+.hero { padding: 48px 0 36px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px 56px; align-items: end; }
+.hero h1 span { display: block; white-space: nowrap; }
+.hero h1 { font-size: clamp(1.9rem, 5.1vw, 3.9rem); font-weight: 900; line-height: 1.16; letter-spacing: -.01em; }
+.hero p { color: var(--fg2); max-width: 32em; }
+.go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.btn { --cut: 11px; display: inline-block; padding: 13px 26px; font-weight: 700; text-decoration: none; color: #fff; background: var(--pri); }
+.btn:hover { background: var(--pri2); }
+.btn.sub { background: #343853; }
+.btn.sub:hover { background: #454a6e; }
+.small { font-size: .88rem; color: var(--fg3); margin-top: 12px; }
+
+.demo { --cut: 20px; background: var(--line); padding: 1px; }
+.demo > div { --cut: 20px; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); }
+.side { min-width: 0; padding: 18px 26px 24px; }
+.side + .side { background: #171925; }
+.side h2 { font-size: .92rem; font-weight: 700; line-height: 1.5; color: var(--fg3); margin-bottom: 10px; }
+.stack { position: relative; height: calc({{H}} * 1px); overflow: hidden; }
+.piece { position: absolute; left: 0; top: calc(var(--y) * 1px); }
+.piece svg { display: block; overflow: visible; }
+.code { font: 400 1rem/1.95 var(--mono); margin: 0; overflow-x: auto; }
+.ln { display: block; white-space: pre; padding: 0 10px; border-left: 3px solid transparent; }
+.ln i { font-style: normal; } .ln .k { color: #8fb8ff; } .ln .n { color: #ffb48a; } .ln .c { color: var(--fg3); }
+.piece, .ln { transition: opacity .15s; }
+.demo.pick .piece:not(.on), .demo.pick .ln:not(.on) { opacity: .32; }
+.ln.on { border-color: var(--pop); }
+.again { font: inherit; font-size: .9rem; color: var(--lit); background: none; border: 0; padding: 8px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 10px; color: var(--fg3); font-size: .92rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .play .piece { animation: latch .5s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(.35s + var(--i) * .5s); }
+  .play .ln { animation: show .25s ease-out backwards; animation-delay: calc(.7s + var(--i) * .5s); }
+  @keyframes latch { from { opacity: 0; transform: translate(46px, 26px); } }
+  @keyframes show { from { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .again { display: none; } }
+
+section { padding: 88px 0 0; }
+.lead { color: var(--fg2); max-width: 38em; margin-top: 12px; }
+.shot { --cut: 20px; margin-top: 30px; background: var(--line); padding: 1px; }
+.shot img { --cut: 20px; width: 100%; }
+
+.can { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 56px; margin-top: 34px; }
+.can h3 { font-size: 1.2rem; margin-bottom: 6px; }
+.can p { color: var(--fg2); }
+.can code, .steps code, .ask code { font-family: var(--mono); font-size: .93em; background: #2a2d42; padding: 2px 7px; }
+
+.games { display: grid; grid-template-columns: repeat(6, 1fr); gap: 26px 20px; margin-top: 30px; }
+.games figure { margin: 0; grid-column: span 2; }
+.games figure.big { grid-column: span 4; grid-row: span 2; }
+.games img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.games .big img { aspect-ratio: 8 / 5; }
+.games figcaption { margin-top: 10px; font-size: .95rem; line-height: 1.6; color: var(--fg2); }
+.games b { display: block; color: var(--fg); }
+
+.start { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 30px; }
+.box { --cut: 16px; background: var(--panel); padding: 28px 30px 30px; min-width: 0; }
+.steps { margin: 14px 0 0; padding-left: 1.4em; }
+.steps li { margin-top: 8px; padding-left: 4px; }
+.steps li::marker { color: var(--pop); font-weight: 700; }
+pre.cmd { font: 400 .92rem/1.7 var(--mono); background: var(--deep); padding: 10px 14px; margin: 8px 0 0; overflow-x: auto; }
+
+.ask { margin-top: 26px; border-top: 1px solid var(--line); }
+.ask details { border-bottom: 1px solid var(--line); }
+.ask summary { cursor: pointer; padding: 16px 4px; font-weight: 700; }
+.ask summary:hover { color: var(--lit); }
+.ask p { padding: 0 4px 20px 1.3em; color: var(--fg2); max-width: 44em; }
+footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--fg3); font-size: .92rem; display: flex; flex-wrap: wrap; gap: 6px 26px; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; padding-top: 28px; }
+  .demo > div, .can, .start { grid-template-columns: 1fr; }
+  .games { grid-template-columns: 1fr 1fr; } .games figure { grid-column: span 1; } .games figure.big { grid-column: span 2; }
+  section { padding-top: 68px; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .bar img { width: 136px; } .bar nav { gap: 14px; font-size: .88rem; } .bar .gh { display: none; }
+  .side { padding: 16px 16px 18px; } .code { font-size: .84rem; } .ln { padding: 0 6px; }
+  .stack { height: calc({{H}} * .82px); } .stack .in { transform: scale(.82); transform-origin: 0 0; }
+  .box { padding: 24px 20px; } .btn { padding: 13px 20px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <a href="./"><img src="{{IMG}}img/clatch.svg" alt="CLatch" width="505" height="117"></a>
+    <nav><a href="#samples">サンプル</a><a href="#start">始め方</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a>{{OTHER}}</nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1><span>ブロックで組んで、</span><span>C++ で動かす。</span></h1>
+      <div>
+        <p>CLatch (クラッチ) は、Scratch のようなブロックで本物の C++ を組むエディタです。ブロックに慣れた人が、文字のコードへ進むための道になります。</p>
+        <div class="go"><a class="btn cut" href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">ダウンロード (zip)</a><a class="btn sub cut" href="#start">始め方を見る</a></div>
+        <p class="small">無料・約 4MB・Windows と Linux 用</p>
+      </div>
+    </div>
+
+    <div class="demo cut play" id="demo"><div class="cut">
+      <div class="side"><h2>組んだブロック</h2><div class="stack" role="img" aria-label="1 から 10 までの偶数を足して表示する、4 つのブロック"><div class="in">{{PIECES}}</div></div></div>
+      <div class="side"><h2>できる C++</h2><pre class="code">{{CODE}}</pre></div>
+    </div></div>
+    <div class="note"><span>ブロックか行にさわると、対応する相手が光ります。</span><button class="again" id="again" type="button">もう一度組む</button></div>
+
+    <section>
+      <h2>エディタは 1 つの画面で完結</h2>
+      <p class="lead">左からブロックを取り出して組み、「実行」を押すだけです。絵も音も、そのまま中で作ったり直したりできます。</p>
+      <div class="shot cut"><img class="cut" src="{{IMG}}img/editor.jpg" width="1600" height="1029" alt="CLatch の画面。左にブロックの一覧、真ん中に組んだプログラム、右にスプライトと関数の一覧がある"></div>
+      <div class="can">
+        <div><h3>できたコードを、すぐ読める</h3><p>codes タブに、普通の書き方の C++ が出ます。行をダブルクリックすると、元のブロックへ飛びます。</p></div>
+        <div><h3>動かしながら、変数の中身が見える</h3><p>印を付けた所で止めたり、1 つずつ進めたりできます。まちがいは日本語で、直す場所のブロックに出ます。</p></div>
+        <div><h3>C++ をしっかり組める</h3><p>クラス、テンプレート、ポインタ、ラムダ、<code>vector</code> や <code>map</code> まで、ブロックで使えます。足りない所は、C++ を直に書くブロックで補えます。</p></div>
+        <div><h3>影の付いた 3D も、GPU の計算も</h3><p>箱や玉を置くだけで、前後の重なりと影が付きます。画面の全部の点を GPU で計算するブロックもあります。</p></div>
+      </div>
+    </section>
+
+    <section id="samples">
+      <h2>サンプル</h2>
+      <p class="lead">6 つとも、CLatch のブロックだけで作った作品です。エディタの「load ▾」から開いて、中を見たり変えたりできます。</p>
+      <div class="games">
+        <figure class="big"><img class="cut" src="{{IMG}}img/ball.jpg" width="960" height="600" alt="鉄球を振り回すクレーン車が、歩く建物をこわしている" loading="lazy"><figcaption><b>鉄球クラッシュ 3D</b>歩いてくる建物を、クレーン車の鉄球でこわす。効果音も付いています。</figcaption></figure>
+        <figure><img class="cut" src="{{IMG}}img/coin.jpg" width="640" height="480" alt="ロボットがブロックの上でコインを取る横スクロールゲーム" loading="lazy"><figcaption><b>コインジャンプ</b>走って跳ぶアクション。</figcaption></figure>
+        <figure><img class="cut" src="{{IMG}}img/star.jpg" width="640" height="480" alt="ロケットで隕石をよけて星を取るゲーム" loading="lazy"><figcaption><b>スターキャッチ</b>星を取って隕石をよける。</figcaption></figure>
+        <figure><img class="cut" src="{{IMG}}img/donut.jpg" width="640" height="480" alt="ピンクと青の立体のドーナツ" loading="lazy"><figcaption><b>3D ドーナツ</b>立体を、一から計算して描く。</figcaption></figure>
+        <figure><img class="cut" src="{{IMG}}img/suzanne.jpg" width="640" height="480" alt="サルの頭の 3D モデル" loading="lazy"><figcaption><b>スザンヌ</b>3D モデルのファイルを読んで描く。</figcaption></figure>
+        <figure><img class="cut" src="{{IMG}}img/wave.jpg" width="640" height="480" alt="波紋が広がる水面" loading="lazy"><figcaption><b>水面の波</b>7 万 6800 マスの波を GPU で計算。</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="start">
+      <h2>始め方</h2>
+      <p class="lead">Node.js と g++ が要ります。足りないものがあれば、CLatch が入れ方を教えます。</p>
+      <div class="start">
+        <div class="box cut"><h3>Windows</h3><ol class="steps"><li><a href="https://nodejs.org/ja/download">Node.js</a> (22.12 以降) を入れる。</li><li><a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> をダウンロードして、全部展開する。</li><li><code>start.bat</code> をダブルクリックする。</li><li>g++ と SDL3 がなければ、画面の案内のとおりに入れる。</li></ol></div>
+        <div class="box cut"><h3>Linux</h3><ol class="steps"><li><a href="https://nodejs.org/ja/download">Node.js</a> (22.12 以降) と g++ を入れる。<pre class="cmd">sudo apt install -y g++</pre></li><li><a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> をダウンロードして、全部展開する。</li><li>そのフォルダで、次を実行する。<pre class="cmd">bash start.sh</pre></li></ol></div>
+      </div>
+      <p class="small">最初の 1 回は、部品を取ってくるので数分かかることがあります。</p>
+    </section>
+
+    <section>
+      <h2>よくある質問</h2>
+      <div class="ask">
+        <details><summary>Mac で使えますか？</summary><p>今は使えません。試したことがなく、「実行」が動かない見込みです。</p></details>
+        <details><summary>作ったゲームを人に渡せますか？</summary><p>Windows なら、フォルダ・zip・1 個の exe に書き出せます。受け取った人は、CLatch も g++ も要りません。Linux 用の書き出しは、まだありません。</p></details>
+        <details><summary>Scratch の作品は読みこめますか？</summary><p>まだ読みこめません。</p></details>
+        <details><summary>コードを使ったり、改造して配ったりしていいですか？</summary><p>はい。MIT ライセンスなので、作者名とライセンスの文を残せば自由に使えます。</p></details>
+        <details><summary>うまく動かないときは？</summary><p><a href="https://github.com/haru114210/clatch/issues">GitHub の Issues</a> に、出ている文と、使っている OS を書いてください。</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><span>CLatch</span><span>MIT License</span><a href="https://github.com/haru114210/clatch">GitHub で見る</a></footer>
+</div>
+<script>
+const demo = document.getElementById("demo"), parts = [...demo.querySelectorAll(".piece")], lines = [...demo.querySelectorAll(".ln")];
+const pick = (i) => { demo.classList.toggle("pick", i >= 0); parts.forEach((p, k) => p.classList.toggle("on", k === i)); lines.forEach((l) => l.classList.toggle("on", +l.dataset.p === i)); };
+parts.forEach((p, i) => p.addEventListener("pointerenter", () => pick(i)));
+lines.forEach((l) => l.addEventListener("pointerenter", () => pick(+l.dataset.p)));
+demo.addEventListener("pointerleave", () => pick(-1));
+document.getElementById("again").addEventListener("click", () => { pick(-1); demo.classList.remove("play"); void demo.offsetWidth; demo.classList.add("play"); });
+</script>
+</body>
+</html>

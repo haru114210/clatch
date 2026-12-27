@@ -9,6 +9,9 @@
 <meta property="og:description" content="Scratch のようなブロックで、本物の C++ を組む。2D も 3D も、組んだらそのまま動く。">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://haru114210.github.io/clatch/img/ball.jpg">
+<link rel="canonical" href="https://haru114210.github.io/clatch/">
+<link rel="alternate" hreflang="ja" href="https://haru114210.github.io/clatch/">
+<link rel="alternate" hreflang="en" href="https://haru114210.github.io/clatch/en/">
 <link rel="icon" href="img/icon.png">
 <style>
 :root { color-scheme: dark; --bg: #13151f; --panel: #1f2131; --deep: #0d0f13; --line: #343853; --fg: #e8e9f2; --fg2: #bcc0d6; --fg3: #979cb8; --pri: #5d61da; --pri2: #7a7ef0; --lit: #c0c3ff; --pop: #ffb454; --cut: 14px; --mono: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, monospace; }
@@ -28,7 +31,7 @@ p { margin: 0; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; }
 .bar img { width: 172px; }
 .bar nav { display: flex; gap: 24px; font-size: .95rem; }
-.bar nav a { color: var(--fg2); text-decoration: none; padding: 6px 0; }
+.bar nav a { white-space: nowrap; color: var(--fg2); text-decoration: none; padding: 6px 0; }
 .bar nav a:hover { color: var(--fg); text-decoration: underline; }
 
 .hero { padding: 48px 0 36px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px 56px; align-items: end; }
@@ -106,7 +109,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 }
 @media (max-width: 520px) {
   body { font-size: 16px; }
-  .bar img { width: 136px; } .bar nav { gap: 16px; font-size: .88rem; }
+  .bar img { width: 136px; } .bar nav { gap: 14px; font-size: .88rem; } .bar .gh { display: none; }
   .side { padding: 16px 16px 18px; } .code { font-size: .84rem; } .ln { padding: 0 6px; }
   .stack { height: calc(314 * .82px); } .stack .in { transform: scale(.82); transform-origin: 0 0; }
   .box { padding: 24px 20px; } .btn { padding: 13px 20px; }
@@ -117,7 +120,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 <div class="wrap">
   <header class="bar">
     <a href="./"><img src="img/clatch.svg" alt="CLatch" width="505" height="117"></a>
-    <nav><a href="#samples">サンプル</a><a href="#start">始め方</a><a href="https://github.com/haru114210/clatch">GitHub</a></nav>
+    <nav><a href="#samples">サンプル</a><a href="#start">始め方</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a><a href="en/" lang="en" hreflang="en">English</a></nav>
   </header>
 
   <main>
