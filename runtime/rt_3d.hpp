@@ -1,9 +1,15 @@
-// 3D の図形 (カメラ・箱・玉・円柱・円すい・線・三角形)。rt.hpp から include される (単体では使わない)。
+// 3D の図形 (カメラ・箱・玉・円柱・円すい・線・三角形・ファイルのモデル)。rt.hpp から include される (単体では使わない)。
 // 置いた図形はためておき、次に 2D の図形をかくとき (またはフレームの終わり) に、まとめて 1 枚の絵にして画面へ重ねる。
 // 前後の重なりと影は GPU (OpenGL 3.3) が計算する。向き: x は右、y は上、z は手前がプラス。角度はラジアン。
 #pragma once
 #include <array>
+#include <charconv>
 #include <cmath>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <string_view>
 #include <vector>
 
 struct rt_v3 {
@@ -44,7 +50,105 @@ struct rt_shape_t {
   float c[3], x[3], y[3], z[3];
   std::uint32_t color;
 };
-enum rt_mesh_kind { RT_BOX, RT_BALL, RT_CYLINDER, RT_CONE, RT_TRI3, RT_MESHES };
+enum rt_mesh_kind { RT_BOX, RT_BALL, RT_CYLINDER, RT_CONE, RT_TRI3, RT_MESHES }; // RT_MESHES 以上は、ファイルから読んだモデル
+
+// ---- ファイルの 3D モデル (.obj)。面 (f)・点 (v。うしろに色も書ける)・面の向き (vn)・材料の色 (mtllib と usemtl。Kd だけ) を使う ----
+constexpr int RT_MESH_STEP = 9; // 1 点は 場所 3 つ・面の向き 3 つ・色 3 つ
+struct rt_model_t {
+  std::string name;
+  std::vector<float> points; // 三角形ごとに 3 点
+};
+RT_PART std::vector<rt_model_t>& rt_models() {
+  static std::vector<rt_model_t> v;
+  return v;
+}
+// 1 行を、空白で区切る
+RT_PART void rt_obj_words(std::string_view line, std::vector<std::string_view>& out) {
+  out.clear();
+  for (std::size_t i = 0; i < line.size();) {
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r')) i++;
+    const std::size_t from = i;
+    while (i < line.size() && line[i] != ' ' && line[i] != '\t' && line[i] != '\r') i++;
+    if (i > from) out.push_back(line.substr(from, i - from));
+  }
+}
+RT_PART double rt_obj_num(std::string_view s) {
+  double v = 0;
+  if (!s.empty() && s[0] == '+') s.remove_prefix(1);
+  std::from_chars(s.data(), s.data() + s.size(), v);
+  return std::isfinite(v) ? v : 0;
+}
+template <class F>
+inline void rt_obj_lines(const std::string& text, F f) {
+  std::vector<std::string_view> w;
+  for (std::size_t i = 0; i < text.size();) {
+    std::size_t e = text.find('\n', i);
+    if (e == std::string::npos) e = text.size();
+    rt_obj_words(std::string_view(text).substr(i, e - i), w);
+    if (!w.empty() && w[0][0] != '#') f(w);
+    i = e + 1;
+  }
+}
+RT_PART bool rt_obj_read(const std::string& name, std::string& text) {
+  std::ifstream in(rt_path(name), std::ios::binary);
+  if (!in) return false;
+  text.assign(std::istreambuf_iterator<char>(in), {});
+  return true;
+}
+// 読んだモデルの番号 (同じ名前なら、前に読んだものを使う)
+RT_PART int rt_model_load(const std::string& name, const char* bid) {
+  auto& all = rt_models();
+  for (std::size_t i = 0; i < all.size(); i++) if (all[i].name == name) return static_cast<int>(i);
+  std::string text;
+  if (!rt_obj_read(name, text)) rt_fail(("ファイル「" + name + "」を開けません").c_str(), bid);
+  rt_model_t m;
+  m.name = name;
+  std::vector<rt_v3> at, dye, face; // 点の場所・点の色 (なければ x が負)・面の向き
+  std::map<std::string, rt_v3, std::less<>> paint;
+  rt_v3 now{1, 1, 1};
+  const auto dir = [&] { const auto cut = name.find_last_of("/\\"); return cut == std::string::npos ? std::string() : name.substr(0, cut + 1); };
+  // 番号は 1 から。負の数は、うしろから数える。なければ -1
+  const auto index = [](std::string_view s, std::size_t n) { int k = 0; std::from_chars(s.data(), s.data() + s.size(), k); const long long i = k > 0 ? k - 1LL : k < 0 ? static_cast<long long>(n) + k : -1; return i >= 0 && i < static_cast<long long>(n) ? static_cast<int>(i) : -1; };
+  rt_obj_lines(text, [&](const std::vector<std::string_view>& w) {
+    const auto num = [&](std::size_t i) { return i < w.size() ? rt_obj_num(w[i]) : 0.0; };
+    if (w[0] == "v") {
+      at.push_back({num(1), num(2), num(3)});
+      dye.push_back(w.size() >= 7 ? rt_v3{num(4), num(5), num(6)} : rt_v3{-1, 0, 0});
+    } else if (w[0] == "vn") {
+      face.push_back({num(1), num(2), num(3)});
+    } else if (w[0] == "mtllib" && w.size() > 1) { // 材料のファイルがなくても、形はかける
+      std::string mtl, cur;
+      if (rt_obj_read(dir() + std::string(w[1].data(), static_cast<std::size_t>(w.back().data() + w.back().size() - w[1].data())), mtl))
+        rt_obj_lines(mtl, [&](const std::vector<std::string_view>& q) {
+          if (q[0] == "newmtl") cur = q.size() > 1 ? std::string(q[1]) : "";
+          else if (q[0] == "Kd" && q.size() > 3) paint[cur] = {rt_obj_num(q[1]), rt_obj_num(q[2]), rt_obj_num(q[3])};
+        });
+    } else if (w[0] == "usemtl") {
+      const auto it = w.size() > 1 ? paint.find(w[1]) : paint.end();
+      now = it == paint.end() ? rt_v3{1, 1, 1} : it->second;
+    } else if (w[0] == "f") {
+      struct corner_t { int v, n; };
+      std::vector<corner_t> c;
+      for (std::size_t i = 1; i < w.size(); i++) { // 点・点/絵・点/絵/向き・点//向き
+        const std::size_t a = w[i].find('/'), b = a == std::string_view::npos ? a : w[i].find('/', a + 1);
+        c.push_back({index(w[i].substr(0, a), at.size()), b == std::string_view::npos ? -1 : index(w[i].substr(b + 1), face.size())});
+        if (c.back().v < 0) rt_fail(("3D モデル「" + name + "」がこわれています (ない点の番号を使っています)").c_str(), bid);
+      }
+      for (std::size_t i = 2; i < c.size(); i++) { // 四角形などは、三角形に分ける
+        const corner_t t[3] = {c[0], c[i - 1], c[i]};
+        const auto p = [&](int k) { return at[static_cast<std::size_t>(t[k].v)]; };
+        const rt_v3 flat = rt_unit(rt_cross(p(1) - p(0), p(2) - p(0)));
+        for (int k = 0; k < 3; k++) {
+          const rt_v3 q = p(k), n = t[k].n < 0 ? flat : rt_unit(face[static_cast<std::size_t>(t[k].n)]), own = dye[static_cast<std::size_t>(t[k].v)], col = own.x < 0 ? now : own;
+          for (double x : {q.x, q.y, q.z, n.x, n.y, n.z, std::clamp(col.x, 0.0, 1.0), std::clamp(col.y, 0.0, 1.0), std::clamp(col.z, 0.0, 1.0)}) m.points.push_back(static_cast<float>(x));
+        }
+      }
+    }
+  });
+  if (m.points.empty()) rt_fail(("ファイル「" + name + "」に、3D の形 (面) がありません。.obj のファイルを使ってください").c_str(), bid);
+  all.push_back(std::move(m));
+  return static_cast<int>(all.size()) - 1;
+}
 
 #ifdef RT_SDL3
 #define RT_GL3_LIST(X) \
@@ -60,8 +164,8 @@ enum rt_mesh_kind { RT_BOX, RT_BALL, RT_CYLINDER, RT_CONE, RT_TRI3, RT_MESHES };
   X(void, DrawArraysInstanced, (unsigned, int, int, int)) X(void, PixelStorei, (unsigned, int)) X(void, ReadPixels, (int, int, int, int, unsigned, unsigned, void*)) X(void, GetIntegerv, (unsigned, int*)) X(void, DrawBuffer, (unsigned)) X(void, ReadBuffer, (unsigned))
 
 struct rt_scene_t {
-  std::vector<rt_shape_t> solid[RT_MESHES];                    // すけない図形
-  std::vector<std::pair<rt_mesh_kind, rt_shape_t>> clear;      // すける図形 (奥から順にかく)
+  std::vector<std::vector<rt_shape_t>> solid = std::vector<std::vector<rt_shape_t>>(RT_MESHES); // すけない図形 (形の種類ごと)
+  std::vector<std::pair<int, rt_shape_t>> clear;               // すける図形 (奥から順にかく)
   std::vector<rt_shape_t> send;
   bool tried = false, ready = false;
   SDL_Window* win = nullptr;
@@ -69,7 +173,8 @@ struct rt_scene_t {
   SDL_Texture* tex = nullptr;
   int w = 0, h = 0;
   unsigned prog = 0, shade = 0, vao = 0, mesh = 0, inst = 0, fbo = 0, out = 0, rbo[3] = {}, sfbo = 0, stex = 0;
-  int first[RT_MESHES] = {}, count[RT_MESHES] = {};
+  std::vector<int> first, count; // 形の種類ごとの、点の始まりと数
+  std::size_t models = 0;        // GPU へ送ったモデルの数
 #define X(ret, name, args) ret (*name) args = nullptr;
   RT_GL3_LIST(X)
 #undef X
@@ -78,12 +183,14 @@ RT_PART rt_scene_t& rt_scene() {
   static rt_scene_t s;
   return s;
 }
-// 形の点を作る。1 点は 場所 3 つと面の向き 3 つ
+// 形の点を作る。1 点は 場所 3 つ・面の向き 3 つ・色 3 つ (ここで作る形は、いつも白)
 RT_PART std::vector<float> rt_mesh_make(rt_scene_t& s) {
   std::vector<float> v;
-  const auto put = [&](rt_v3 p, rt_v3 n) { n = rt_unit(n); for (double k : {p.x, p.y, p.z, n.x, n.y, n.z}) v.push_back(static_cast<float>(k)); };
-  const auto begin = [&](int k) { s.first[k] = static_cast<int>(v.size() / 6); };
-  const auto end = [&](int k) { s.count[k] = static_cast<int>(v.size() / 6) - s.first[k]; };
+  s.first.assign(RT_MESHES, 0);
+  s.count.assign(RT_MESHES, 0);
+  const auto put = [&](rt_v3 p, rt_v3 n) { n = rt_unit(n); for (double k : {p.x, p.y, p.z, n.x, n.y, n.z, 1.0, 1.0, 1.0}) v.push_back(static_cast<float>(k)); };
+  const auto begin = [&](int k) { s.first[static_cast<std::size_t>(k)] = static_cast<int>(v.size() / RT_MESH_STEP); };
+  const auto end = [&](int k) { s.count[static_cast<std::size_t>(k)] = static_cast<int>(v.size() / RT_MESH_STEP) - s.first[static_cast<std::size_t>(k)]; };
   const double TAU = 6.283185307179586;
   begin(RT_BOX);
   for (int a = 0; a < 3; a++) for (int side = -1; side <= 1; side += 2) {
@@ -118,6 +225,12 @@ RT_PART std::vector<float> rt_mesh_make(rt_scene_t& s) {
   begin(RT_TRI3);
   for (rt_v3 p : {rt_v3{0, 0, 0}, rt_v3{1, 0, 0}, rt_v3{0, 1, 0}}) put(p, {0, 0, 1});
   end(RT_TRI3);
+  for (const auto& m : rt_models()) {
+    s.first.push_back(static_cast<int>(v.size() / RT_MESH_STEP));
+    s.count.push_back(static_cast<int>(m.points.size() / RT_MESH_STEP));
+    v.insert(v.end(), m.points.begin(), m.points.end());
+  }
+  s.models = rt_models().size();
   return v;
 }
 RT_PART unsigned rt_gl3_program(rt_scene_t& s, const char* vs, const char* fs) {
@@ -136,7 +249,7 @@ RT_PART unsigned rt_gl3_program(rt_scene_t& s, const char* vs, const char* fs) {
   return ok ? p : 0;
 }
 constexpr int RT_SHADE = 2048; // 影の絵の大きさ
-#define RT_GL3_IN "#version 330 core\nlayout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 c;layout(location=3) in vec3 X;layout(location=4) in vec3 Y;layout(location=5) in vec3 Z;layout(location=6) in vec4 col;\n"
+#define RT_GL3_IN "#version 330 core\nlayout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 c;layout(location=3) in vec3 X;layout(location=4) in vec3 Y;layout(location=5) in vec3 Z;layout(location=6) in vec4 col;layout(location=7) in vec3 dye;\n"
 RT_PART bool rt_scene_init(rt_scene_t& s) {
   if (s.tried) return s.ready;
   s.tried = true;
@@ -151,7 +264,7 @@ RT_PART bool rt_scene_init(rt_scene_t& s) {
 #undef X
   if (ok) {
     s.prog = rt_gl3_program(s, RT_GL3_IN "uniform mat4 vp;uniform mat4 sp;uniform float texel;out vec3 w;out vec3 nn;out vec4 k;out vec4 q;"
-      "void main(){w=c+X*p.x+Y*p.y+Z*p.z;nn=X*(n.x/max(dot(X,X),1e-12))+Y*(n.y/max(dot(Y,Y),1e-12))+Z*(n.z/max(dot(Z,Z),1e-12));nn/=max(length(nn),1e-12);k=col.abgr;q=sp*vec4(w+nn*texel,1.);gl_Position=vp*vec4(w,1.);}",
+      "void main(){w=c+X*p.x+Y*p.y+Z*p.z;nn=X*(n.x/max(dot(X,X),1e-12))+Y*(n.y/max(dot(Y,Y),1e-12))+Z*(n.z/max(dot(Z,Z),1e-12));nn/=max(length(nn),1e-12);k=col.abgr*vec4(dye,1.);q=sp*vec4(w+nn*texel,1.);gl_Position=vp*vec4(w,1.);}",
       "#version 330 core\nin vec3 w;in vec3 nn;in vec4 k;in vec4 q;out vec4 o;uniform vec3 eye;uniform vec3 sun;uniform sampler2DShadow shade;"
       "void main(){vec3 N=normalize(nn);if(dot(N,eye-w)<0.)N=-N;float d=max(dot(N,sun),0.),s=1.;vec3 t=q.xyz*.5+.5;"
       "if(d>0.&&all(greaterThan(t.xy,vec2(0.)))&&all(lessThan(t.xy,vec2(1.)))){s=0.;for(int i=0;i<4;i++)s+=texture(shade,vec3(t.xy+(vec2(i&1,i>>1)*1.5-.75)/2048.,min(t.z,1.)));s/=4.;}"
@@ -167,8 +280,8 @@ RT_PART bool rt_scene_init(rt_scene_t& s) {
     s.GenBuffers(1, &s.inst);
     s.BindBuffer(0x8892, s.mesh);
     s.BufferData(0x8892, static_cast<std::ptrdiff_t>(v.size() * sizeof(float)), v.data(), 0x88E4);
-    for (unsigned i = 0; i < 7; i++) s.EnableVertexAttribArray(i);
-    for (unsigned i = 0; i < 2; i++) s.VertexAttribPointer(i, 3, 0x1406, 0, 24, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(i * 12)));
+    for (unsigned i = 0; i < 8; i++) s.EnableVertexAttribArray(i);
+    for (unsigned i : {0u, 1u, 7u}) s.VertexAttribPointer(i, 3, 0x1406, 0, RT_MESH_STEP * 4, reinterpret_cast<const void*>(static_cast<std::uintptr_t>((i == 7 ? 2 : i) * 12)));
     for (unsigned i = 2; i < 7; i++) s.VertexAttribDivisor(i, 1);
     s.GenFramebuffers(1, &s.fbo);
     s.GenFramebuffers(1, &s.out);
@@ -211,7 +324,7 @@ RT_PART bool rt_scene_size(rt_scene_t& s, SDL_Renderer* ren, int w, int h) {
   s.FramebufferRenderbuffer(0x8D40, 0x8D00, 0x8D41, s.rbo[1]);
   return s.CheckFramebufferStatus(0x8D40) == 0x8CD5;
 }
-RT_PART void rt_scene_draw(rt_scene_t& s, rt_mesh_kind k, std::size_t from, std::size_t n) {
+RT_PART void rt_scene_draw(rt_scene_t& s, std::size_t k, std::size_t from, std::size_t n) {
   if (!n) return;
   for (unsigned i = 0; i < 4; i++) s.VertexAttribPointer(2 + i, 3, 0x1406, 0, sizeof(rt_shape_t), reinterpret_cast<const void*>(from * sizeof(rt_shape_t) + i * 12));
   s.VertexAttribPointer(6, 4, 0x1401, 1, sizeof(rt_shape_t), reinterpret_cast<const void*>(from * sizeof(rt_shape_t) + 48));
@@ -256,14 +369,19 @@ RT_PART void rt_3d_show(rt_sdl_t& g) {
     const auto deep = [&](const rt_shape_t& p) { return rt_dot({p.c[0], p.c[1], p.c[2]}, f); };
     std::stable_sort(s.clear.begin(), s.clear.end(), [&](const auto& p, const auto& q) { return deep(p.second) > deep(q.second); });
     s.send.clear();
-    std::size_t from[RT_MESHES];
-    for (int i = 0; i < RT_MESHES; i++) { from[i] = s.send.size(); s.send.insert(s.send.end(), s.solid[i].begin(), s.solid[i].end()); }
+    std::vector<std::size_t> from(s.solid.size());
+    for (std::size_t i = 0; i < s.solid.size(); i++) { from[i] = s.send.size(); s.send.insert(s.send.end(), s.solid[i].begin(), s.solid[i].end()); }
     const std::size_t rest = s.send.size();
     for (const auto& p : s.clear) s.send.push_back(p.second);
     s.BindVertexArray(s.vao);
+    if (s.models != rt_models().size()) { // モデルがふえたときだけ、形を送りなおす
+      const std::vector<float> all = rt_mesh_make(s);
+      s.BindBuffer(0x8892, s.mesh);
+      s.BufferData(0x8892, static_cast<std::ptrdiff_t>(all.size() * sizeof(float)), all.data(), 0x88E4);
+    }
     s.BindBuffer(0x8892, s.inst);
     s.BufferData(0x8892, static_cast<std::ptrdiff_t>(s.send.size() * sizeof(rt_shape_t)), s.send.data(), 0x88E0);
-    const auto solids = [&] { for (int i = 0; i < RT_MESHES; i++) rt_scene_draw(s, static_cast<rt_mesh_kind>(i), from[i], s.solid[i].size()); };
+    const auto solids = [&] { for (std::size_t i = 0; i < s.solid.size(); i++) rt_scene_draw(s, i, from[i], s.solid[i].size()); };
     s.Enable(0x0B71);
     s.DepthMask(1);
     s.Disable(0x0BE2);
@@ -299,7 +417,7 @@ RT_PART void rt_3d_show(rt_sdl_t& g) {
       s.DepthMask(0);
       for (std::size_t i = 0, j; i < s.clear.size(); i = j) {
         for (j = i + 1; j < s.clear.size() && s.clear[j].first == s.clear[i].first;) j++;
-        rt_scene_draw(s, s.clear[i].first, rest + i, j - i);
+        rt_scene_draw(s, static_cast<std::size_t>(s.clear[i].first), rest + i, j - i);
       }
       s.DepthMask(1);
     }
@@ -322,7 +440,7 @@ RT_PART void rt_3d_show(rt_sdl_t& g) {
   }
   rt_scene_clear(s);
 }
-RT_PART void rt_3d_add(rt_mesh_kind k, rt_v3 c, rt_v3 x, rt_v3 y, rt_v3 z, std::uint32_t color) {
+RT_PART void rt_3d_add(int k, rt_v3 c, rt_v3 x, rt_v3 y, rt_v3 z, std::uint32_t color) {
   if (rt_closed || !(color & 0xFF) || !std::isfinite(rt_dot(c, c) + rt_dot(x, x) + rt_dot(y, y) + rt_dot(z, z))) return;
   auto& g = rt_g();
   if (!g.scene) {
@@ -332,7 +450,9 @@ RT_PART void rt_3d_add(rt_mesh_kind k, rt_v3 c, rt_v3 x, rt_v3 y, rt_v3 z, std::
   }
   const auto fl = [](double v) { return static_cast<float>(v); };
   const rt_shape_t s{{fl(c.x), fl(c.y), fl(c.z)}, {fl(x.x), fl(x.y), fl(x.z)}, {fl(y.x), fl(y.y), fl(y.z)}, {fl(z.x), fl(z.y), fl(z.z)}, color};
-  if ((color & 0xFF) == 0xFF) rt_scene().solid[k].push_back(s);
+  auto& solid = rt_scene().solid;
+  if (static_cast<std::size_t>(k) >= solid.size()) solid.resize(static_cast<std::size_t>(k) + 1);
+  if ((color & 0xFF) == 0xFF) solid[static_cast<std::size_t>(k)].push_back(s);
   else rt_scene().clear.emplace_back(k, s);
 }
 // カメラや光を変えるときは、そこまでに置いた分を先にかく
@@ -341,7 +461,7 @@ RT_PART void rt_3d_cut(const std::string&) {
 }
 #define RT_3D_SAY(name, ...) ((void)0)
 #else
-RT_PART void rt_3d_add(rt_mesh_kind, rt_v3, rt_v3, rt_v3, rt_v3, std::uint32_t) {}
+RT_PART void rt_3d_add(int, rt_v3, rt_v3, rt_v3, rt_v3, std::uint32_t) {}
 // 確認用: 置いた図形を、2D の図形と同じ列に文字で出す
 RT_PART void rt_3d_cut(const std::string& s) { rt_emit(RT_SHAPE3).text = s; }
 RT_PART std::string rt_3d_text(const char* name, std::initializer_list<double> v, std::uint32_t color) {
@@ -384,13 +504,32 @@ RT_PART void rt_box3d(double x, double y, double z, double w, double h, double d
   RT_3D_SAY("box3d", {x, y, z, w, h, d}, color);
   rt_3d_add(RT_BOX, {x, y, z}, {w, 0, 0}, {0, h, 0}, {0, 0, d}, color);
 }
+struct rt_turn_t { // 回したあとの、右・上・手前の向き
+  rt_v3 x, y, z;
+};
+RT_PART rt_turn_t rt_turn(double yaw, double pitch, double roll) {
+  const double cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
+  const rt_v3 a{cy, 0, -sy}, b{sy * sp, cp, cy * sp}, c{sy * cp, -sp, cy * cp};
+  return {a * cr + b * sr, b * cr - a * sr, c};
+}
 // 横の向き (上から見て反時計回り) → 上下のかたむき (手前が下がる) → 左右のかたむき (左が下がる)
 RT_PART void rt_box3d_rad(double x, double y, double z, double w, double h, double d, double yaw, double pitch, double roll, std::uint32_t color, const char* bid) {
   rt_size(w, bid); rt_size(h, bid); rt_size(d, bid);
   RT_3D_SAY("box3d_rad", {x, y, z, w, h, d, yaw, pitch, roll}, color);
-  const double cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
-  const rt_v3 a{cy, 0, -sy}, b{sy * sp, cp, cy * sp}, c{sy * cp, -sp, cy * cp};
-  rt_3d_add(RT_BOX, {x, y, z}, (a * cr + b * sr) * w, (b * cr - a * sr) * h, c * d, color);
+  const rt_turn_t t = rt_turn(yaw, pitch, roll);
+  rt_3d_add(RT_BOX, {x, y, z}, t.x * w, t.y * h, t.z * d, color);
+}
+// ファイルのモデル。size は、ファイルに書いてある大きさの何倍か
+RT_PART void rt_model3d_rad(const rt_str& file, double x, double y, double z, double size, double yaw, double pitch, double roll, std::uint32_t color, const char* bid) {
+  rt_size(size, bid);
+  const std::string name(file);
+  const int model = rt_model_load(name, bid);
+  RT_3D_SAY(("model3d_rad " + name).c_str(), {x, y, z, size, yaw, pitch, roll}, color);
+  const rt_turn_t t = rt_turn(yaw, pitch, roll);
+  rt_3d_add(RT_MESHES + model, {x, y, z}, t.x * size, t.y * size, t.z * size, color);
+}
+RT_PART void rt_model3d(const rt_str& file, double x, double y, double z, double size, double yaw, const char* bid) {
+  rt_model3d_rad(file, x, y, z, size, yaw, 0, 0, 0xFFFFFFFFu, bid);
 }
 RT_PART void rt_ball3d(double x, double y, double z, double r, std::uint32_t color, const char* bid) {
   rt_size(r, bid);

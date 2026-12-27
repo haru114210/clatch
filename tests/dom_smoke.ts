@@ -824,6 +824,23 @@ const codes = () => (els.codesText as El).value;
     runCb!({ type: "exit", data: 1 });
     api.runBuild = build;
   }
+  {
+    // 作品ごとの「いつも速く動かす」と「GPU で計算する」。設定は変えない
+    const build = api.runBuild; let got: any = null;
+    api.runBuild = async (r: any) => { got = r; return { ok: true, log: "" }; };
+    for (const [stage, opt, gpu] of [[{ fast: true, gpu: true }, "O2", true], [{}, "O0", false]] as const) {
+      api.openProject = async () => ({ ok: true, text: JSON.stringify({ version: 2, activeSpriteId: "a", sprites: [{ id: "a", name: "ステージ", ws: JSON.parse(text), costumes: [], sounds: [] }], stage: { w: 640, h: 480, title: "", full: false, ...stage } }) });
+      await press(els.btnRecent);
+      await press(menu().children.find((c) => c.textContent === "star")!);
+      await press(els.btnRun);
+      for (let i = 0; i < 6; i++) await tick();
+      ok(`作品ごとの速さ: ${JSON.stringify(stage)}`, got?.opt === opt && !!got.gpuGl === gpu && !!got.watch === (opt === "O0") && els.conText.textContent.split("--- ビルド中 ---").at(-1)!.includes("「いつも速く動かす」がオン") === (opt === "O2"), `${got?.opt} ${got?.gpuGl} ${!!got?.watch} ${els.conText.textContent.slice(-150)}`);
+      runCb!({ type: "exit", data: 0 });
+      got = null;
+    }
+    api.openProject = async (p: string) => { asked = p; return p.endsWith("star.clatch.json") ? { ok: true, text } : { ok: false }; };
+    api.runBuild = build;
+  }
   await press(els.btnRecent);
   await press(menu().children.find((c) => c.textContent.startsWith("前の"))!);
   ok("最近: 開けなければ、そう書いて、今のものを残す", els.status.textContent.includes("開けませんでした") && els.projName.textContent === "project: star");

@@ -53,12 +53,19 @@ const plain = (s) => Buffer.concat([...s.matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/g
 async function dataFiles(cpp, dir) {
   if (!dir) return [];
   const str = '"((?:[^"\\\\\\n]|\\\\.)*)"', writes = /\brt_(write|append)\w*\(|\b(o?fstream|fopen)\b/.test(cpp);
-  const re = new RegExp(writes ? `(?:\\brt_read_text_file|\\bifstream(?:\\s+\\w+)?)\\s*[({]\\s*(?:(?:rt_path|rt_str|std::string)\\s*\\(\\s*)*${str}` : str, "g");
+  const re = new RegExp(writes ? `(?:\\brt_(?:read_text_file|model3d(?:_rad)?)|\\bifstream(?:\\s+\\w+)?)\\s*[({]\\s*(?:(?:rt_path|rt_str|std::string)\\s*\\(\\s*)*${str}` : str, "g");
   const out = new Set();
   for (const m of cpp.matchAll(re)) {
     const name = path.normalize(plain(m[1]));
     if (!/\.\w{1,10}$/.test(name) || /[:*?<>|]/.test(name) || path.isAbsolute(name) || name.split(path.sep).includes("..") || /\.(exe|dll|(clatch|blocklab)\.json)$/i.test(name)) continue;
     if (await fs.stat(path.join(dir, name)).then((s) => s.isFile(), () => false)) out.add(name);
+    if (/\.obj$/i.test(name)) { // 3D モデルの、材料の色のファイルも一緒に
+      const text = await fs.readFile(path.join(dir, name), "utf8").catch(() => "");
+      for (const l of text.matchAll(/^\s*mtllib\s+(.+?)\s*$/gm)) {
+        const mtl = path.normalize(path.join(path.dirname(name), l[1]));
+        if (!path.isAbsolute(l[1]) && !mtl.split(path.sep).includes("..") && await fs.stat(path.join(dir, mtl)).then((s) => s.isFile(), () => false)) out.add(mtl);
+      }
+    }
   }
   return [...out];
 }

@@ -1,7 +1,7 @@
 // 3D の図形 (runtime/rt_3d.hpp) を本当に画面へかいて、画素で確かめる。
 // 実行: node tests/three.ts (g++ と SDL3 と OpenGL 3.3 が必要。窓は出ない)
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,17 +44,30 @@ int main() {
   for (int k = 0; k < 6; k++) { rt_camera3d(0, 6, 10, 0, 0, 0, "b"); rt_clear_all("b"); if (k == 0) rt_ball3d(0, 0, 0, 1, 0xFF0000FF, "b"); if (k == 1) rt_cylinder3d(0, 0, 0, 1, 1, 0xFF0000FF, "b"); if (k == 2) rt_cone3d(0, 0, 0, 1, 2, 0xFF0000FF, "b"); if (k == 3) rt_line3d(-1, 0, 0, 1, 0, 0, 0.4, 0xFF0000FF, "b"); if (k == 4) rt_triangle3d(-1, -1, 0, 1, -1, 0, 0, 1, 0, 0xFF0000FF, "b"); if (k == 5) rt_box3d_rad(0, 0, 0, 1, 1, 1, 0.6, 0.3, 0.2, 0xFF0000FF, "b"); a = shot(); ok(("形 " + std::to_string(k)).c_str(), r(at(a, 320, 240)) > 60, hex(at(a, 320, 240))); }
   rt_clear_all("b"); rt_box3d_rad(0, 0, 0, 4, 0.4, 0.4, 0.7853981633974483, 0, 0, 0xFF0000FF, "b"); a = shot();
   ok("横の向きは、上から見て反時計回り", r(at(a, sx(1, 0, -1), sy(1, 0, -1))) > 60 && at(a, sx(1, 0, 1), sy(1, 0, 1)) == 0);
+  // ファイルのモデル。cube.obj は「3D の箱」と同じ形で、四角の分け方と面の順番も同じ (材料の色つき。順番が違うと、輪郭の画素が 1 つ変わることがある)、tri.obj は点の色と、うしろから数える番号
+  rt_camera3d(3, 4, 6, 0, 0, 0, "b"); rt_clear_all("b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF8040FF, "b"); a = shot();
+  rt_clear_all("b"); rt_model3d("cube.obj", 0, 0, 0, 2, 0, "b"); c = shot(); ok("モデルの箱は、3D の箱と同じ絵", !differ(a, c), std::to_string(differ(a, c)));
+  rt_clear_all("b"); rt_box3d_rad(0.5, 0, 0, 1, 1, 1, 0.6, 0.3, 0.2, 0xFF8040FF, "b"); a = shot();
+  rt_clear_all("b"); rt_model3d_rad("cube.obj", 0.5, 0, 0, 1, 0.6, 0.3, 0.2, 0xFFFFFFFF, "b"); c = shot(); ok("モデルの回り方は、回した箱と同じ", !differ(a, c), std::to_string(differ(a, c)));
+  rt_clear_all("b"); rt_model3d("sub/tri.obj", 0, 0, 0, 1, 0, "b"); rt_ball3d(3, 0, 0, 0.5, 0x0000FFFF, "b"); a = shot();
+  { const auto p = at(a, sx(-0.8, -0.8, 0), sy(-0.8, -0.8, 0)), q = at(a, sx(0.8, -0.8, 0), sy(0.8, -0.8, 0)), t = at(a, sx(3, 0, 0), sy(3, 0, 0)); ok("モデルをあとから足しても、点の色とほかの形が正しい", r(p) > 90 && g(p) < 60 && g(q) > 90 && r(q) < 60 && b(t) > 60 && r(t) < 60, hex(p) + " " + hex(q) + " " + hex(t)); }
+  rt_clear_all("b"); rt_model3d_rad("cube.obj", 0, 0, 0, 2, 0, 0, 0, 0xFFFFFF80, "b"); a = shot(); { const int k = static_cast<int>(at(a, 320, 240) & 255); ok("半透明のモデル", k > 100 && k < 200, std::to_string(k)); }
+  ok("同じファイルは 1 回だけ読む", rt_models().size() == 2, std::to_string(rt_models().size()));
   rt_window_size(300, 200, "b"); rt_clear_all("b"); rt_box3d(0, 0, 0, 2, 2, 2, 0xFF0000FF, "b"); a = shot(); ok("画面の大きさを変えたあと", a.size() == 60000 && r(at(a, 150, 100)) > 90 && at(a, 3, 3) == 0);
   rt_stage_shutdown(); rt_box3d(0, 0, 0, 1, 1, 1, 0xFF0000FF, "b"); ok("窓を閉じたあとに置いても落ちない", true);
 }`;
 const dir = mkdtempSync(join(tmpdir(), "clatch-3d-")), src = join(dir, "t.cpp"), exe = join(dir, "t.exe"), runtime = fileURLToPath(new URL("../runtime", import.meta.url));
 writeFileSync(src, cpp);
+writeFileSync(join(dir, "cube.obj"), "# 箱\r\nmtllib cube.mtl\r\nv -.5 -.5 -.5\r\nv .5 -.5 -.5\r\nv .5 .5 -.5\r\nv -.5 .5 -.5\r\nv -.5 -.5 .5\r\nv .5 -.5 .5\r\nv .5 .5 .5\r\nv -.5 .5 .5\r\nvn 0 0 -1\r\nvn -1 0 0\r\nvn 0 -1 0\r\nusemtl a\r\nf 1//2 4//2 8//2 5//2\r\nf 2 3 7 6\r\nf 1/1/3 5/1/3 6/1/3 2/1/3\r\nf 4 8 7 3\r\nf 1//1 2//1 3//1 4//1\r\nf 5/1 6/1 7/1 8/1\r\n");
+writeFileSync(join(dir, "cube.mtl"), `newmtl a\nKd 1 ${128 / 255} ${64 / 255}\n`);
+mkdirSync(join(dir, "sub"));
+writeFileSync(join(dir, "sub", "tri.obj"), "v -1 -1 0 1 0 0\nv 1 -1 0 0 1 0\nv 0 1 0 1 1 1\nvn 0 0 1\nf -3//1 -2//1 -1//1");
 let bad = 1;
 try {
   execFileSync("g++", ["-std=c++20", "-O1", "-DRT_SDL3", "-I", runtime, "-o", exe, src, "-lSDL3", ...(process.platform === "win32" ? [] : ["-pthread"])], { stdio: ["ignore", "ignore", "inherit"] });
-  const lines = execFileSync(exe, { encoding: "utf8" }).trim().split(/\r?\n/), ng = lines.filter((l) => !l.startsWith("OK"));
+  const lines = execFileSync(exe, { cwd: dir, encoding: "utf8" }).trim().split(/\r?\n/), ng = lines.filter((l) => !l.startsWith("OK"));
   ng.forEach((l) => console.log(l));
-  bad = ng.length || lines.length !== 21 ? 1 : 0;
+  bad = ng.length || lines.length !== 26 ? 1 : 0;
   console.log(bad ? `${ng.length} / ${lines.length} 件が不合格` : `${lines.length} / ${lines.length} 件合格`);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 process.exit(bad);

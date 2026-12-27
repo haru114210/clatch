@@ -1,11 +1,11 @@
 // GPU for の中身を、GPU で動く GLSL 4.30 の Compute Shader に変える。変えられないときは、その理由を日本語で返す (そのときは CPU で動かす)。
-// CPU と答えがずれないように: 範囲外の番号・整数の 0 での割り算・計算できない値 (負の数の log など) を見つけたら rt_bad に印を付ける。
+// CPU と答えがずれないように: 範囲外の番号・整数の 0 での割り算・計算できない値 (負の数の log など) を見つけたら rt_bad に印を付ける (1 範囲外 / 2 0 での割り算 / 3 終わらないくり返し / 4 計算できない値。文は rt_gpu.hpp)。
 // ランタイム (rt_gpu.hpp) は、印があれば GPU の結果を捨てて、CPU でやり直す。いつものエラー文も、そこで出る。
 import type { Expr, FuncDef, Id, Stmt, Type } from "./ir.ts";
 import { isIntegral, strip, typeStr } from "./types.ts";
 
 type Kind = "bool" | "int" | "uint" | "float" | "double";
-interface Val { s: string; t: Kind }
+interface Val { s: string; t: Kind; f?: string } // f: float だけで計算した形 (double の値を、すぐ float や int に変えるとき。答えは同じで、ずっと速い)
 interface Buf { n: number; elem: Kind; cpp: string; write: boolean }
 export interface GpuKernel { glsl: string; bufs: { cpp: string; write: boolean }[]; vals: string[] }
 export interface GpuHost { ty: (e: Expr) => Type; ex: (e: Expr) => string; fn: (id: Id) => FuncDef | undefined }
@@ -25,11 +25,11 @@ const PLAIN: Record<string, string> = { add: "+", sub: "-", mul: "*", bitAnd: "&
 const both = (f: (t: Kind) => string) => `${f("float")}\n${f("double")}`;
 const HELPERS: Record<string, string> = {
   rt_ix: "int rt_ix(int i, int n) { if (i < 0 || i >= n) { rt_bad = 1u; return 0; } return i; }",
-  rt_div: "int rt_div(int a, int b) { if (b == 0) { rt_bad = 1u; return 0; } return a / b; }\nuint rt_div(uint a, uint b) { if (b == 0u) { rt_bad = 1u; return 0u; } return a / b; }",
+  rt_div: "int rt_div(int a, int b) { if (b == 0) { rt_bad = 2u; return 0; } return a / b; }\nuint rt_div(uint a, uint b) { if (b == 0u) { rt_bad = 2u; return 0u; } return a / b; }",
   // GLSL の % は、負の数の答えが決まっていないので使わない
-  rt_mod: "int rt_mod(int a, int b) { if (b == 0) { rt_bad = 1u; return 0; } return a - b * (a / b); }\nuint rt_mod(uint a, uint b) { if (b == 0u) { rt_bad = 1u; return 0u; } return a % b; }",
-  rt_ok: both((t) => `${t} rt_ok(${t} x) { if (isnan(x) || isinf(x)) rt_bad = 1u; return x; }`),
-  rt_clamp: ["int", "uint", "float", "double"].map((t) => `${t} rt_clamp(${t} x, ${t} lo, ${t} hi) { if (lo > hi) rt_bad = 1u; return clamp(x, lo, hi); }`).join("\n"),
+  rt_mod: "int rt_mod(int a, int b) { if (b == 0) { rt_bad = 2u; return 0; } return a - b * (a / b); }\nuint rt_mod(uint a, uint b) { if (b == 0u) { rt_bad = 2u; return 0u; } return a % b; }",
+  rt_ok: both((t) => `${t} rt_ok(${t} x) { if (isnan(x) || isinf(x)) rt_bad = 4u; return x; }`),
+  rt_clamp: ["int", "uint", "float", "double"].map((t) => `${t} rt_clamp(${t} x, ${t} lo, ${t} hi) { if (lo > hi) rt_bad = 4u; return clamp(x, lo, hi); }`).join("\n"),
   rt_round: both((t) => `${t} rt_round(${t} x) { return sign(x) * floor(abs(x) + ${t}(0.5)); }`),
   rt_fmod: both((t) => `${t} rt_fmod(${t} a, ${t} b) { return a - b * trunc(a / b); }`),
   // GLSL の pow は、負の数と 0 の 0 乗の答えが決まっていない。2乗と3乗は、かけ算のほうが正確
@@ -38,9 +38,9 @@ const HELPERS: Record<string, string> = {
   if (y == ${t}(1)) return x;
   if (y == ${t}(2)) return x * x;
   if (y == ${t}(3)) return x * x * x;
-  if (x == ${t}(0)) { if (y < ${t}(0)) rt_bad = 1u; return ${t}(0); }
+  if (x == ${t}(0)) { if (y < ${t}(0)) rt_bad = 4u; return ${t}(0); }
   if (x > ${t}(0)) return ${t}(pow(float(x), float(y)));
-  if (floor(y) != y) { rt_bad = 1u; return ${t}(0); }
+  if (floor(y) != y) { rt_bad = 4u; return ${t}(0); }
   ${t} r = ${t}(pow(float(-x), float(y)));
   return floor(y / ${t}(2)) * ${t}(2) == y ? r : -r;
 }`),
@@ -54,6 +54,19 @@ const HELPERS: Record<string, string> = {
     : 1.0lf - 0.5lf * z + z * z * (4.16666666666666019037e-02lf + z * (-1.38888888888741095749e-03lf + z * (2.48015872894767294178e-05lf + z * (-2.75573143513906633035e-07lf + z * (2.08757232129817482790e-09lf + z * -1.13596475577881948265e-11lf)))));
   return (k & 2) == 0 ? v : -v;
 }`,
+  // float の sin と cos。GLSL のものは 5 けたほどしか合わない GPU があるので、これも多項式で計算する (float だけなので速い)。大きすぎる角度だけ double で
+  rt_sincosf: `float rt_sincosf(float x, int shift) {
+  float a = abs(x);
+  if (!(a < 4000.0)) return float(rt_sincos(double(x), shift));
+  float q = floor(x * 0.636619772 + 0.5);
+  precise float r = ((x - q * 1.5703125) - q * 4.83751296997e-4) - q * 7.54978995489e-8;
+  float z = r * r;
+  int k = (int(q) + shift) & 3;
+  float v = (k & 1) == 0
+    ? r + r * z * (-1.6666654611e-1 + z * (8.3321608736e-3 + z * -1.9515295891e-4))
+    : 1.0 - 0.5 * z + z * z * (4.166664568298827e-2 + z * (-1.388731625493765e-3 + z * 2.443315711809948e-5));
+  return (k & 2) == 0 ? v : -v;
+}`,
   // GLSL の atan や asin は、GPU によっては小数4けたほどしか合わない。float で求めた角度を、sin と cos で1回だけ直す
   rt_atan2: `double rt_atan2(double y, double x) {
   if (x == 0.0lf && y == 0.0lf) return 0.0lf;
@@ -62,11 +75,11 @@ const HELPERS: Record<string, string> = {
   return t + (y * c - x * s) / (x * c + y * s);
 }
 float rt_atan2(float y, float x) { return float(rt_atan2(double(y), double(x))); }`,
-  rt_asin: `double rt_asin(double x) { if (!(abs(x) <= 1.0lf)) { rt_bad = 1u; return 0.0lf; } return rt_atan2(x, sqrt((1.0lf - x) * (1.0lf + x))); }
-double rt_acos(double x) { if (!(abs(x) <= 1.0lf)) { rt_bad = 1u; return 0.0lf; } return rt_atan2(sqrt((1.0lf - x) * (1.0lf + x)), x); }`,
+  rt_asin: `double rt_asin(double x) { if (!(abs(x) <= 1.0lf)) { rt_bad = 4u; return 0.0lf; } return rt_atan2(x, sqrt((1.0lf - x) * (1.0lf + x))); }
+double rt_acos(double x) { if (!(abs(x) <= 1.0lf)) { rt_bad = 4u; return 0.0lf; } return rt_atan2(sqrt((1.0lf - x) * (1.0lf + x)), x); }`,
   rt_tan: "double rt_tan(double x) { return rt_sincos(x, 0) / rt_sincos(x, 1); }",
-  rt_to_int: "int rt_to_int(double x) { if (!(x >= -2147483648.0lf && x < 2147483648.0lf)) { rt_bad = 1u; return 0; } return int(x); }",
-  rt_rgba: "uint rt_rgba(int r, int g, int b, int a) { if (((r | g | b | a) & ~255) != 0) { rt_bad = 1u; return 0u; } return (uint(r) << 24) | (uint(g) << 16) | (uint(b) << 8) | uint(a); }",
+  rt_to_int: "int rt_to_int(double x) { if (!(x >= -2147483648.0lf && x < 2147483648.0lf)) { rt_bad = 4u; return 0; } return int(x); }",
+  rt_rgba: "uint rt_rgba(int r, int g, int b, int a) { if (((r | g | b | a) & ~255) != 0) { rt_bad = 4u; return 0u; } return (uint(r) << 24) | (uint(g) << 16) | (uint(b) << 8) | uint(a); }",
 };
 
 // 小数1つの関数。float: GLSL の三角関数などは float でしか計算できない
@@ -116,7 +129,7 @@ export function gpuKernel(body: Stmt[], loop: GpuLoop, host: GpuHost): GpuKernel
     if (t.k === "int" || t.k === "uint" || t.k === "float" || t.k === "double" || t.k === "bool") return t.k;
     return no(`GPU で使える${what}は int・unsigned int・float・double・bool だけです (${typeStr(t)} が使われています)`);
   };
-  const to = (v: Val, t: Kind): string => (v.t === t ? v.s : `${t}(${v.s})`);
+  const to = (v: Val, t: Kind): string => (v.t === t ? v.s : v.f && (t === "float" || t === "int") ? (t === "float" ? v.f : `int(${v.f})`) : `${t}(${v.s})`);
 
   // ループの外で決まっている場所か (ループの間は変わらないので、始める前に1回だけ読んで GPU に渡せる)
   const outside = (e: Expr): boolean => {
@@ -178,8 +191,14 @@ export function gpuKernel(body: Stmt[], loop: GpuLoop, host: GpuHost): GpuKernel
     const a = args.map((x) => to(x, k)), fl = args.map((x) => to(x, "float"));
     const wrap = (s: string) => (k === "float" ? s : `${k}(${s})`);
     const ok = (s: string): Val => ({ s: `${use("rt_ok")}(${s})`, t: k });
+    // 元が float なら、切り捨てなどは float で計算しても同じ値。exp や pow は、もともと float でしか計算できない
+    const small = k === "double" && args.every((x) => x.t === "float");
+    if (small && NATIVE.has(name) && name !== "sqrt") return { s: `double(${name}(${fl[0]}))`, t: k, f: `${name}(${fl[0]})` };
+    if (small && ["exp", "log", "log2", "log10", "pow", "sinh", "cosh", "tanh"].includes(name)) return mathCall(name, args, "float");
+    if (small && name === "fabs") return { s: `double(abs(${fl[0]}))`, t: k, f: `abs(${fl[0]})` };
     if (NATIVE.has(name)) return name === "sqrt" ? ok(`sqrt(${a[0]})`) : { s: `${name}(${a[0]})`, t: k };
     if (k === "double" && (name === "sin" || name === "cos")) return ok(`${use("rt_sincos")}(${a[0]}, ${name === "sin" ? 0 : 1})`);
+    if (k === "float" && (name === "sin" || name === "cos")) { use("rt_sincos"); return ok(`${use("rt_sincosf")}(${a[0]}, ${name === "sin" ? 0 : 1})`); }
     if (k === "double" && name === "tan") { use("rt_sincos"); return ok(`${use("rt_tan")}(${a[0]})`); }
     if (name === "asin" || name === "acos" || name === "atan") {
       use("rt_sincos"); use("rt_atan2");
@@ -262,7 +281,7 @@ export function gpuKernel(body: Stmt[], loop: GpuLoop, host: GpuHost): GpuKernel
       }
       case "op": {
         const a = e.args;
-        if (e.op === "paren") { const v = expr(a[0]); return { s: `(${v.s})`, t: v.t }; }
+        if (e.op === "paren") { const v = expr(a[0]); return { ...v, s: `(${v.s})` }; }
         if (e.op === "cond") {
           const k = kind(typeOf(e));
           return { s: `(${to(expr(a[0]), "bool")} ? ${to(expr(a[1]), k)} : ${to(expr(a[2]), k)})`, t: k };
@@ -365,7 +384,7 @@ export function gpuKernel(body: Stmt[], loop: GpuLoop, host: GpuHost): GpuKernel
       case "switch": return no("switch は GPU で使えません。if と else if で書いてください");
       case "while": case "forever": case "doWhile": { // 止まらないと画面ごと固まるので、回数に限りを付ける。超えたら CPU でやり直す
         const w = `rt_w${count++}`, cond = s.k === "forever" ? "true" : to(expr(s.cond), "bool");
-        const inside = [`${ind}  if (++${w} > 100000) { rt_bad = 1u; break; }`, ...block(s.body, `${ind}  `)];
+        const inside = [`${ind}  if (++${w} > 100000) { rt_bad = 3u; break; }`, ...block(s.body, `${ind}  `)];
         return [`${ind}int ${w} = 0;`, ...(s.k === "doWhile" ? [`${ind}do {`, ...inside, `${ind}} while (${cond});`] : [`${ind}while (${cond}) {`, ...inside, `${ind}}`])];
       }
       case "repeat": { const r = `rt_r${count++}`; return [`${ind}for (int ${r} = ${to(expr(s.count), "int")}; ${r} > 0; ${r}--) {`, ...block(s.body, `${ind}  `), `${ind}}`]; }

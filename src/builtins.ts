@@ -48,6 +48,8 @@ export const BUILTINS: Record<string, Builtin> = {
   cone3d: { params: [D, D, D, D, D, U], cpp: "rt_cone3d", stage: true }, // 中心の x y z 半径 高さ 色 (上がとがる)
   line3d: { params: [D, D, D, D, D, D, D, U], cpp: "rt_line3d", stage: true }, // x1 y1 z1 x2 y2 z2 太さ 色
   triangle3d: { params: [D, D, D, D, D, D, D, D, D, U], cpp: "rt_triangle3d", stage: true }, // 3 つの点 色 (裏からも見える)
+  model3d: { params: [S, D, D, D, D, D], cpp: "rt_model3d", stage: true }, // .obj のファイル x y z 大きさ (ファイルの何倍か) 横の向き (ラジアン)
+  model3d_rad: { params: [S, D, D, D, D, D, D, D, U], cpp: "rt_model3d_rad", stage: true }, // .obj のファイル x y z 大きさ 横の向き 上下のかたむき 左右のかたむき (ラジアン) 重ねる色
   screen3d_x: { params: [D, D, D], ret: D, cpp: "rt_screen3d_x", stage: true }, // 3D の x y z が見える、画面の x
   screen3d_y: { params: [D, D, D], ret: D, cpp: "rt_screen3d_y", stage: true },
   ground3d_x: { params: [D, D, D], ret: D, cpp: "rt_ground3d_x", stage: true }, // 画面の x y が指す、高さ y の平らな所の x

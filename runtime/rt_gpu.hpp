@@ -43,7 +43,7 @@ RT_PART void rt_gpu_say([[maybe_unused]] const char* where, [[maybe_unused]] con
 #endif
 }
 #if !defined(RT_GPU_GL)
-#define RT_GPU_OFF "設定の「GPU for を本当に GPU で計算する」がオフです"
+#define RT_GPU_OFF "設定の「GPU for を本当に GPU で計算する」がオフです (この作品だけなら「画面」で入れられます)"
 #elif !defined(RT_SDL3)
 #define RT_GPU_OFF "画面を使わないプログラムでは、GPU を使えません"
 #endif
@@ -142,6 +142,10 @@ struct rt_gl_compute_t {
   void (*glUniform1d)(rt_gl_int, double) = nullptr;
   rt_gl_enum (*glGetError)() = nullptr;
   const unsigned char* (*glGetString)(rt_gl_enum) = nullptr;
+  // 下の3つは、なくても動く (準備したものを取っておけないだけ)
+  void (*glProgramParameteri)(rt_gl_uint, rt_gl_enum, rt_gl_int) = nullptr;
+  void (*glGetProgramBinary)(rt_gl_uint, rt_gl_sizei, rt_gl_sizei*, rt_gl_enum*, void*) = nullptr;
+  void (*glProgramBinary)(rt_gl_uint, rt_gl_enum, const void*, rt_gl_sizei) = nullptr;
 
   std::map<const char*, rt_gl_uint> progs;
   // GPU の側の入れ物。毎回作り直すと遅いので、次の計算でも使い回す (番号は、シェーダーの binding と同じ)
@@ -223,13 +227,101 @@ struct rt_gl_compute_t {
     ok &= load_fn(glUniform1d, "glUniform1d");
     ok &= load_fn(glGetError, "glGetError");
     ok &= load_fn(glGetString, "glGetString");
+    keep = load_fn(glProgramParameteri, "glProgramParameteri") && load_fn(glGetProgramBinary, "glGetProgramBinary") && load_fn(glProgramBinary, "glProgramBinary");
     ready = ok;
     return ready;
+  }
+
+  // 大きなプログラムは、GPU の準備に 10 秒かかることがある。準備できたものを一時フォルダに取っておき、次からはそれを読む。
+  // GPU やドライバーが変わると名前 (key) が変わる。読めなかったり、GPU に断られたりしたら、ふつうに準備する
+  bool keep = false;
+  struct saved_t { char mark[8]; std::uint64_t key, sum; std::uint32_t format, size; };
+  static std::uint64_t mix(const void* p, std::size_t n, std::uint64_t h = 14695981039346656037ull) {
+    for (std::size_t i = 0; i < n; i++) h = (h ^ static_cast<const unsigned char*>(p)[i]) * 1099511628211ull;
+    return h;
+  }
+  std::uint64_t key_of(const char* src) {
+    std::uint64_t h = mix(src, std::strlen(src));
+    for (const rt_gl_enum what : {0x1F00u, 0x1F01u, 0x1F02u}) { // 会社・GPU の名前・ドライバーの版
+      const auto* t = reinterpret_cast<const char*>(glGetString(what));
+      if (t) h = mix(t, std::strlen(t) + 1, h);
+    }
+    return h;
+  }
+  static std::string keep_dir() {
+    for (const char* name : {"CLATCH_GPU_CACHE", "TEMP", "TMPDIR"}) {
+      const char* t = SDL_GetEnvironmentVariable(SDL_GetEnvironment(), name);
+      if (t && *t) return std::string(t) + "/clatch-gpu";
+    }
+#ifdef _WIN32
+    return "";
+#else
+    return "/tmp/clatch-gpu";
+#endif
+  }
+  static std::string keep_file(std::uint64_t key) {
+    const std::string dir = keep_dir();
+    char name[32];
+    std::snprintf(name, sizeof name, "/%016llx.bin", static_cast<unsigned long long>(key));
+    return dir.empty() ? "" : dir + name;
+  }
+  rt_gl_uint load_kept(std::uint64_t key) {
+    const std::string file = keep_file(key);
+    std::size_t n = 0;
+    char* all = file.empty() ? nullptr : static_cast<char*>(SDL_LoadFile(file.c_str(), &n));
+    if (!all) return 0;
+    saved_t head{};
+    if (n > sizeof head) std::memcpy(&head, all, sizeof head);
+    rt_gl_uint prog = 0;
+    if (std::memcmp(head.mark, "CLGPU01", 8) == 0 && head.key == key && head.size == n - sizeof head && head.sum == mix(all + sizeof head, head.size)) {
+      prog = glCreateProgram();
+      glProgramBinary(prog, head.format, all + sizeof head, static_cast<rt_gl_sizei>(head.size));
+      rt_gl_int status = 0;
+      glGetProgramiv(prog, RT_GL_LINK_STATUS, &status);
+      if (!status) { glDeleteProgram(prog); prog = 0; }
+    }
+    SDL_free(all);
+    while (glGetError() != 0) {}
+    return prog;
+  }
+  void save_kept(rt_gl_uint prog, std::uint64_t key) {
+    const std::string dir = keep_dir(), file = keep_file(key);
+    rt_gl_int size = 0;
+    glGetProgramiv(prog, 0x8741 /* GL_PROGRAM_BINARY_LENGTH */, &size);
+    if (file.empty() || size <= 0 || !SDL_CreateDirectory(dir.c_str())) { while (glGetError() != 0) {} return; }
+    std::vector<char> all(sizeof(saved_t) + static_cast<std::size_t>(size));
+    rt_gl_sizei got = 0;
+    rt_gl_enum format = 0;
+    glGetProgramBinary(prog, size, &got, &format, all.data() + sizeof(saved_t));
+    if (glGetError() != 0 || got <= 0) return;
+    all.resize(sizeof(saved_t) + static_cast<std::size_t>(got));
+    const saved_t head{{'C', 'L', 'G', 'P', 'U', '0', '1', 0}, key, mix(all.data() + sizeof(saved_t), static_cast<std::size_t>(got)), format, static_cast<std::uint32_t>(got)};
+    std::memcpy(all.data(), &head, sizeof head);
+    // 30 日たった古いものは消す
+    SDL_Time now = 0;
+    int count = 0;
+    SDL_GetCurrentTime(&now);
+    if (char** old = SDL_GlobDirectory(dir.c_str(), "*.bin", 0, &count)) {
+      for (int i = 0; i < count; i++) {
+        SDL_PathInfo info;
+        const std::string path = dir + "/" + old[i];
+        if (SDL_GetPathInfo(path.c_str(), &info) && now - info.modify_time > SDL_SECONDS_TO_NS(30LL * 24 * 3600)) SDL_RemovePath(path.c_str());
+      }
+      SDL_free(old);
+    }
+    // 書いている途中のものを読まれないように、別の名前で書いてから、名前を変える
+    const std::string part = file + "." + std::to_string(SDL_GetPerformanceCounter()) + ".part";
+    if (SDL_SaveFile(part.c_str(), all.data(), all.size()) && SDL_RenamePath(part.c_str(), file.c_str())) return;
+    SDL_RemovePath(part.c_str());
   }
 
   rt_gl_uint get_program(const char* src) {
     auto it = progs.find(src);
     if (it != progs.end()) return it->second;
+    const std::uint64_t key = keep ? key_of(src) : 0;
+    if (keep)
+      if (const rt_gl_uint kept = load_kept(key)) return progs[src] = kept;
+    const std::uint64_t began = SDL_GetTicksNS();
     rt_gl_uint sh = glCreateShader(RT_GL_COMPUTE_SHADER);
     glShaderSource(sh, 1, &src, nullptr);
     glCompileShader(sh);
@@ -241,6 +333,7 @@ struct rt_gl_compute_t {
       return 0;
     }
     rt_gl_uint prog = glCreateProgram();
+    if (keep) glProgramParameteri(prog, 0x8257 /* GL_PROGRAM_BINARY_RETRIEVABLE_HINT */, 1);
     glAttachShader(prog, sh);
     glLinkProgram(prog);
     glDeleteShader(sh);
@@ -251,6 +344,7 @@ struct rt_gl_compute_t {
       return 0;
     }
     progs[src] = prog;
+    if (keep && (SDL_GetTicksNS() - began > 300000000ull || SDL_GetEnvironmentVariable(SDL_GetEnvironment(), "CLATCH_GPU_CACHE"))) save_kept(prog, key); // すぐ準備できるものは、取っておかない (場所を決めてあるとき = テストでは、いつも)
     return prog;
   }
 };
@@ -313,7 +407,8 @@ RT_PART bool rt_gpu_dispatch(const char* where, const char* glsl_src, std::int64
     for (int i = 0; i < nbufs; i++) if (bufs[i].write) g.read(i, bufs[i].bytes, bufs[i].data);
   if (twice) return cpu("同じリストを、2つの名前で使っています");
   if (err) return cpu("GPU がエラーを返しました (リストが大きすぎるのかもしれません)");
-  if (bad) return cpu("範囲外の番号・0 での割り算・計算できない値があったので、CPU でやり直しました");
+  // 印の番号は src/gpu.ts と同じ
+  if (bad) return cpu(bad == 1 ? "範囲外の番号があったので、CPU でやり直しました" : bad == 2 ? "0 での割り算があったので、CPU でやり直しました" : bad == 3 ? "10 万回をこえるくり返しがあったので、CPU でやり直しました" : "計算できない値 (0 での小数の割り算・負の数のルートや log・大きすぎる数など) があったので、CPU でやり直しました");
   const auto* name = g.glGetString(RT_GL_RENDERER);
   rt_gpu_say(where, std::string("GPU で計算しました (") + (name ? reinterpret_cast<const char*>(name) : "?") + ")");
   return true;

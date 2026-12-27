@@ -1,6 +1,8 @@
 // 項目 (p.x の x)・メソッド・型の名前を、使っている所ごと変える (画面に依存しない)
 // 項目は、同じ名前のものが別の型にもあるので、型検査の結果 (names) を見て、どれのことかを決める
+import { methodsOf } from "../../src/methods.ts";
 import type { Names } from "../../src/pipeline.ts";
+import type { Type } from "../../src/ir.ts";
 import type { Converted } from "./convert.ts";
 import { DEFS } from "./defs.ts";
 import { QUOTED, eachBlock } from "./edit.ts";
@@ -45,6 +47,9 @@ export function nameProblem(to: string, scripts: Script[], member: boolean): str
   return used ? `「${to}」は、もう使われています` : "";
 }
 
+// xs.size() など、標準のものにもある名前。型の分からない所 (C++ を直に書いた所など) で、自分の項目と取りちがえないため
+const INT: Type = { k: "int" };
+const STD_MEMBERS = new Set(["first", "second", "get", "reset", "lock", ...([{ k: "string" }, { k: "list", elem: INT }, { k: "list", elem: INT, deque: true }, { k: "dict", key: INT, val: INT }, { k: "set", elem: INT }] as Type[]).flatMap((t) => Object.keys(methodsOf(t) ?? {}))]);
 export interface MemberPlan { edits: { blockId: string; arg: string; at: number }[]; unsure: number } // unsure: どの型のものか分からなくて、変えられない所
 // id のブロックが項目かメソッドなら、変える場所を返す。conv は全部のスプライトをつないだもの (joinSprites) を変換した結果
 export function memberPlan(ws: Workspace, conv: Converted, names: Names, id: string, name: string): MemberPlan | null {
@@ -70,13 +75,16 @@ export function memberPlan(ws: Workspace, conv: Converted, names: Names, id: str
   const ids = new Set([own.id]);
   for (let n = 0; n !== ids.size;) { n = ids.size; for (const [a, b] of names.kin) if (ids.has(a) || ids.has(b)) { ids.add(a); ids.add(b); } }
   const same = new Set([...found.values()].flat().map((x) => x.id).filter((x) => x && (/_f\d+$/.test(x) || names.members.some((m) => m[1] === x) || ids.has(x))));
+  const std = STD_MEMBERS.has(name), stdUsed = same.delete("std"); // 標準のものにもある名前か・実際に使っているか
   const only = [...same].every((x) => ids.has(x!)); // この名前の項目は、ほかの型にない
   const plan: MemberPlan = { edits: [], unsure: 0 };
+  // 「.名前」が、どの型のものか分からないとき。変えてよければ true、別のものなら false、決められなければ null
+  const guess = (call: boolean): boolean | null => (std && !method && call ? false : std && (!method || stdUsed) ? null : only || null);
   const inHome = (s: Script) => { let r = false; eachBlock(s.blocks, (b) => { if (ids.has(b.id) || b.id === id) r = true; }); return r; };
   for (const s of ws.scripts) {
     const home = inHome(s);
     const visit = (b: Blk) => {
-      const src: { blockId: string; arg: string; at: number; dot: boolean; init: boolean }[] = [];
+      const src: { blockId: string; arg: string; at: number; dot: boolean; call: boolean; init: boolean }[] = [];
       const scan = (x: Blk) => {
         const d = DEFS[x.def], head = d ? (typeof d.head === "function" ? d.head(x) : d.head) : [], keys = head.flatMap((p) => (p.k === "label" ? [] : [p.name]));
         for (const k of [...keys, ...Object.keys(x.args).filter((q) => !keys.includes(q))]) {
@@ -85,20 +93,21 @@ export function memberPlan(ws: Workspace, conv: Converted, names: Names, id: str
           if ("blk" in a) { scan(a.blk); continue; }
           if (x.def === "cpp_comment") continue;
           const t = blank(a.lit);
-          for (const m of t.matchAll(word)) src.push({ blockId: x.id, arg: k, at: m.index, dot: /(\.|->)\s*$/.test(t.slice(0, m.index)), init: k === "inits" && /^\s*[({]/.test(t.slice(m.index + name.length)) && /(^|[,:)}])\s*$/.test(t.slice(0, m.index)) });
+          for (const m of t.matchAll(word)) src.push({ blockId: x.id, arg: k, at: m.index, dot: /(\.|->)\s*$/.test(t.slice(0, m.index)), call: /^\s*\(/.test(t.slice(m.index + name.length)), init: k === "inits" && /^\s*[({]/.test(t.slice(m.index + name.length)) && /(^|[,:)}])\s*$/.test(t.slice(0, m.index)) });
         }
       };
       scan(b);
       const add = (x: typeof src[number]) => plan.edits.push({ blockId: x.blockId, arg: x.arg, at: x.at });
+      const loose = (x: typeof src[number]) => { const g = x.dot ? guess(x.call) : only || null; if (g) add(x); else if (g === null) plan.unsure++; };
       const ir = found.get(b.id) ?? [];
       if (!src.length) { /* 出てこない */ }
-      else if (/^raw_cpp/.test(b.def)) { for (const x of src) if (x.dot || home) { if (only) add(x); else plan.unsure++; } }
+      else if (/^raw_cpp/.test(b.def)) { for (const x of src) if (x.dot || home) loose(x); }
       else if (src.length === ir.length) src.forEach((x, i) => {
         const t = ir[i].id;
-        if (t ? ids.has(t) : x.init ? home : x.dot && only) add(x);
-        else if (!t && x.dot) plan.unsure++;
+        if (t ? ids.has(t) : x.init && home) add(x);
+        else if (!t && x.dot) loose(x);
       });
-      else for (const x of src) if (x.dot || x.init || (x.arg === "name" && ids.has(x.blockId))) { if (ir.some((t) => t.id) ? ir.every((t) => !t.id || ids.has(t.id)) : only) add(x); else plan.unsure++; }
+      else for (const x of src) if (x.dot || x.init || (x.arg === "name" && ids.has(x.blockId))) { if (!ir.some((t) => t.id)) loose(x); else if (ir.every((t) => !t.id || ids.has(t.id))) add(x); else plan.unsure++; }
       for (const l of Object.values(b.bodies ?? {})) l.forEach(visit);
     };
     s.blocks.forEach(visit);

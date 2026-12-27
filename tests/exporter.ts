@@ -41,6 +41,9 @@ try {
     writeFileSync(join(root, "秘密.txt"), "x");
     ok("読むファイル: 名前が出てくるものだけを入れる", await at('rt_read_text_file(std::string("a.obj"), "b1"); f("地図.txt"); g("map/1.txt"); h("nai.txt"); i("こんにちは");') === ["a.obj", join("map", "1.txt"), "地図.txt"].sort().join());
     ok("読むファイル: 同じ行に空の文字列があってもよい", await at('f(""); g("", "a.obj"); h("" + "地図.txt");') === ["a.obj", "地図.txt"].sort().join(), await at('f(""); g("", "a.obj"); h("" + "地図.txt");'));
+    mkdirSync(join(d, "model"), { recursive: true });
+    writeFileSync(join(d, "model", "木.obj"), "mtllib 木の 色.mtl\r\nmtllib ない.mtl\nmtllib ../../秘密.txt\nf 1 2 3\n"); writeFileSync(join(d, "model", "木の 色.mtl"), "Kd 1 1 1\n");
+    for (const f of ["rt_model3d", "rt_model3d_rad"]) ok(`読むファイル: 3D モデルと材料の色 (${f})`, await at(`${f}("model/木.obj", 0, 0); rt_write_text_file("x.txt", "");`) === [join("model", "木.obj"), join("model", "木の 色.mtl")].sort().join(), await at(`${f}("model/木.obj", 0, 0); rt_write_text_file("x.txt", "");`));
     ok("読むファイル: フォルダの外と、プロジェクトは入れない", await at(`f("../秘密.txt"); f(${JSON.stringify(join(root, "秘密.txt"))}); f("map/../../秘密.txt"); f("g.blocklab.json"); f("g.clatch.json");`) === "" && (await dataFiles('f("a.obj")', undefined)).length === 0);
     ok("読むファイル: 書き込みもするなら、読む命令に書いた名前だけ", await at('std::string s = "save.txt"; rt_write_text_file(s, t, "b1"); rt_read_text_file(std::string("a.obj"), "b2"); std::ifstream in("地図.txt");') === ["a.obj", "地図.txt"].sort().join());
   }

@@ -33,12 +33,20 @@ To start it from a terminal instead:
 - **Find mistakes:** errors are checked as you change blocks and shown on the block that needs fixing. Runtime errors, such as an index out of range, point to the block too.
 - **Watch variables:** current values are shown while the program runs. Pause with F8, step one block with F10 or one frame with F11, and set a breakpoint with F9.
 - **C++ features:** structs and classes, inheritance, templates, concepts, pointers, references, move semantics, lambdas, and the standard containers. You can also type C++ directly in a block.
-- **Graphics:** 2D shapes, text and images, plus 3D boxes, balls, cylinders and triangles with depth and shadows (OpenGL 3.3).
+- **Graphics:** 2D shapes, text and images, plus 3D boxes, balls, cylinders, triangles and `.obj` models with depth and shadows (OpenGL 3.3).
 - **Costumes and sounds:** draw images with pixel, shape and CSS layers, and trim or change sounds inside the editor.
-- **Parallel work:** `CPU for` splits a loop across CPU cores. `GPU for` runs it as an OpenGL 4.3 compute shader. It is off by default: turn it on in the editor settings.
+- **Parallel work:** `CPU for` splits a loop across CPU cores. `GPU for` runs it as an OpenGL 4.3 compute shader. It is off by default: turn it on in the editor settings, or for one project in its screen settings.
 - **Share a game:** on Windows, export a folder, a zip or a single exe. Players don't need CLatch, g++ or SDL3. There is no export on Linux yet.
 
 Press F1 in the editor for the list of shortcuts. Samples are under "load ▾".
+
+## A sample to try
+
+**Endless Island 3D** (はてしない島 3D) is a path-traced world of sea, clouds, forests, caves and floating islands. You can walk, dig and fly through it. It needs OpenGL 4.3 and is very slow without a GPU. The build takes about 15 seconds, and the first start takes about 10 more to prepare the GPU.
+
+## Build a Windows version that needs no Node.js
+
+Run `node pack.cjs` on Windows after `npm install`. It makes `out/clatch-win-x64.zip` (about 147 MB). g++ is still needed to run your programs.
 
 ## License
 

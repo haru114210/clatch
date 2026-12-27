@@ -1,7 +1,7 @@
 // CPU for と GPU for のテスト。同じ計算を両方でさせて答えを比べ、GPU で計算できない形では理由が出ることを確かめる。
 // 実行: node tests/gpu_for.ts (g++ と SDL3 が必要)。OpenGL 4.3 が使えない PC では、GPU で動かす分だけ飛ばす。CPP=1 で C++ も出す
 import { execFile, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import "./tmp.ts";
 import { tmpdir } from "node:os";
@@ -69,6 +69,7 @@ const same: [string, string][] = [
   ["三角関数", "a[i] = sin(i * 0.01) + cos(i * 0.02) * tan(i * 0.0005);"],
   ["三角関数 (大きい角度)", "a[i] = sin(i * 37.7 - 30000) + cos(-i * 91.3);"],
   ["float の三角関数", "f[i] = sin(f[i] * 0.01f) * 10;"],
+  ["float の三角関数 (大きい角度と負の角度)", "f[i] = sin(i * 1.9f - 1900.0f) + cos((i - 1000) * 37.0f) * 2;"],
   ["逆三角関数 (float)", "f[i] = asin(i / 2000.0f) + acos(i / -2000.0f) + atan(f[i]) + atan2(1000.0f - i, i - 500.0f);"],
   ["逆三角関数", "a[i] = asin(i / 2000.0) + acos(i / 2000.0) + atan(a[i]) + atan2(i - 1000, i - 500);"],
   ["指数と対数", "a[i] = exp(i * 0.001) + log(i + 1.0) + log2(i + 1.0) + log10(i + 1.0);"],
@@ -155,15 +156,41 @@ const SETUP = [
   }
 }
 
+{ // 準備したものを取っておいて、次から使う。壊れていたら、ふつうに準備しなおす
+  const r = make((b) => [b("cpp_line", { line: "fill_circle(1, 1, 1, 0xFFFFFFFF); vector<double> a(20000, 1.5);" }), b("gpu_for", { cond: "i < 20000" }, [b("cpp_line", { line: "a[i] = a[i] * i + 0.25;" })]), b("cpp_line", { line: "cout << a[3] << endl;" })]);
+  const at = join(dir, "keep"), files = () => { try { return readdirSync(join(at, "clatch-gpu")); } catch { return []; } };
+  rmSync(at, { recursive: true, force: true });
+  mkdirSync(at, { recursive: true });
+  process.env.CLATCH_GPU_CACHE = at;
+  const first = r.cpp ? run("keep", r.cpp, GPU) : null, made = files();
+  ok("準備を取っておく: 1 回目の答え", first?.out.trim() === "4.75", r.error || `${first?.out} ${first?.err}`);
+  if (first?.err.includes("GPU で計算しました") && made.length) {
+    const again = (name: string) => { const x = spawnSync(join(dir, "keep.exe"), ["3"], { encoding: "utf8", timeout: 15000 }); ok(`準備を取っておく: ${name}`, x.stdout.trim() === "4.75" && x.stderr.includes("GPU で計算しました"), `${x.stdout} ${x.stderr}`); };
+    const file = join(at, "clatch-gpu", made[0]), whole = readFileSync(file);
+    ok("準備を取っておく: ファイルは 1 つで、書きかけは残らない", made.length === 1 && made[0].endsWith(".bin"), made.join());
+    again("2 回目は、それを読んで同じ答え");
+    const bad = Buffer.from(whole); bad[bad.length >> 1] ^= 0xff; writeFileSync(file, bad);
+    again("中身が壊れていても同じ答え");
+    ok("準備を取っておく: 壊れたものは、作り直す", !readFileSync(file).equals(bad));
+    writeFileSync(file, whole.subarray(0, 20));
+    again("途中で切れていても同じ答え");
+  }
+  delete process.env.CLATCH_GPU_CACHE;
+}
+{ // サンプル「はてしない島」の GPU for が、2 つとも GPU 用にできる
+  const p = JSON.parse(readFileSync(new URL("../examples/endless_island.clatch.json", import.meta.url), "utf8")), c = convertWorkspace(p.sprites[0].ws, DEFS), r = c.diags.length ? null : toCpp(c.text);
+  ok("サンプル「はてしない島」: GPU 用にできる", !!r?.ok && r.cpp.split("#version 430").length - 1 === 2 && p.stage.gpu && p.stage.fast, c.diags.map((d) => d.msg).join(" | ") || (r && !r.ok ? r.errors.join(" | ") : ""));
+}
 // ---- 3. おかしな計算は、GPU でも、手分けした CPU でも、いつものエラーで止まる (固まらない) ----
-for (const [name, line, want] of [
-  ["範囲外の番号", "a[i] = a[i + 1];", "範囲外アクセス: 番号 20000 / 長さ 20000"],
-  ["負の数の log", "a[i] = log(a[i] - 5);", "log の引数は正の数"],
+for (const [name, line, want, why] of [
+  ["範囲外の番号", "a[i] = a[i + 1];", "範囲外アクセス: 番号 20000 / 長さ 20000", "範囲外の番号があった"],
+  ["負の数の log", "a[i] = log(a[i] - 5);", "log の引数は正の数", "計算できない値"],
 ] as const) {
   for (const k of ["cpu_for", "gpu_for"]) {
     const r = make((b) => [b("cpp_line", { line: "fill_circle(1, 1, 1, 0xFFFFFFFF); vector<double> a(20000, 1.0);" }), b(k, { cond: "i < 20000" }, [b("cpp_line", { line })])]);
     const x = r.cpp ? run("bad", r.cpp, GPU) : null;
     ok(`エラー: ${k} ${name}`, !!x && x.code === 1 && x.err.includes(want), r.error || `${x?.code} ${x?.err}`);
+    if (k === "gpu_for" && !x?.err.includes("OpenGL 4.3 が使えません")) ok(`CPU でやり直した理由: ${name}`, !!x?.err.includes(why), x?.err);
   }
 }
 { // 手分けの中の手分けと、たくさんのループ

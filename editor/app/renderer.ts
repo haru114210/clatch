@@ -2234,27 +2234,30 @@ const withAssets = (ir: string) => withStage(ir
   + (usesSound(ir) ? soundList().map((s, i) => `sound _#snd${i} name ${JSON.stringify(s.name)} "s${i}.wav"\n`).join("") : ""));
 
 // ---- ゲームの画面 (大きさ・名前・全画面)。プロジェクトごとに保存する ----
-interface StageSetting { w: number; h: number; title: string; full: boolean; }
+interface StageSetting { w: number; h: number; title: string; full: boolean; gpu?: true; fast?: true } // gpu: この作品の GPU for は、設定がオフでも GPU で計算する / fast: 速さが「確認用」でも「速い」で動かす
 const defaultStage = (): StageSetting => ({ w: 640, h: 480, title: "", full: false });
 let stageSet = defaultStage();
 const STAGE_SIZES: [number, number][] = [[640, 480], [800, 600], [960, 540], [1280, 720], [480, 720]];
 const stageSize = (v: unknown, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 1 ? Math.min(8192, n) : d; };
 function readStage(raw: any): StageSetting {
   const d = defaultStage();
-  return raw && typeof raw === "object" ? { w: stageSize(raw.w, d.w), h: stageSize(raw.h, d.h), title: typeof raw.title === "string" ? raw.title : "", full: raw.full === true } : d;
+  return raw && typeof raw === "object" ? { w: stageSize(raw.w, d.w), h: stageSize(raw.h, d.h), title: typeof raw.title === "string" ? raw.title : "", full: raw.full === true, ...(raw.gpu === true ? { gpu: true as const } : {}), ...(raw.fast === true ? { fast: true as const } : {}) } : d;
 }
 function withStage(ir: string): string {
   const { w, h, title, full } = stageSet, name = title.replace(/[\u0000-\u001f]/g, " ").trim();
-  if (JSON.stringify(stageSet) === JSON.stringify(defaultStage())) return ir;
+  if (JSON.stringify({ ...stageSet, gpu: undefined, fast: undefined }) === JSON.stringify(defaultStage())) return ir;
   return `${ir}${ir && !ir.endsWith("\n") ? "\n" : ""}stage ${w} ${h}${name ? ` ${JSON.stringify(name)}` : ""}${full ? " full" : ""}\n`;
 }
+const useGpu = () => editorSettings.gpuGl || !!stageSet.gpu;
+// 「実行」の速さ。計算の多い作品は、確認用だと始まらないほど遅いので、作品の側で「速い」を選べる。「ここで止まる」印があるときは、止まれるように確認用のまま
+const runOpt = () => currentOpt() === "O0" && stageSet.fast && !allMarks().some((m) => !isDisabled(m.b)) ? "O2" : currentOpt();
 const renderStageButton = () => { $("btnStage").textContent = `画面 ${stageSet.w}×${stageSet.h}`; };
 function openStageDialog() {
   const dlg = $("stageDlg");
   dlg.textContent = "";
   dlg.classList.remove("hidden");
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  const box = mk("div", "dlg small"), sizes = mk("div", "sizes"), w = mk("input"), h = mk("input"), title = mk("input"), full = mk("input");
+  const box = mk("div", "dlg small"), sizes = mk("div", "sizes"), w = mk("input"), h = mk("input"), title = mk("input"), full = mk("input"), gpu = mk("input"), fast = mk("input");
   const marks: (() => void)[] = [];
   const save = (next: StageSetting) => { stageSet = next; renderStageButton(); marks.forEach((f) => f()); changed(); };
   for (const [a, b] of STAGE_SIZES) {
@@ -2276,11 +2279,17 @@ function openStageDialog() {
   full.type = "checkbox";
   full.checked = stageSet.full;
   full.addEventListener("change", () => save({ ...stageSet, full: full.checked }));
+  fast.type = "checkbox";
+  fast.checked = !!stageSet.fast;
+  fast.addEventListener("change", () => save({ ...stageSet, fast: fast.checked ? true : undefined }));
+  gpu.type = "checkbox";
+  gpu.checked = !!stageSet.gpu;
+  gpu.addEventListener("change", () => save({ ...stageSet, gpu: gpu.checked ? true : undefined }));
   const btns = mk("div", "btns"), close = mk("button", "primary", "閉じる");
   close.addEventListener("click", () => dlg.classList.add("hidden"));
   btns.append(close);
-  box.append(mk("h3", "", "ゲームの画面"), sizes, row("幅", w), row("高さ", h), row("ウィンドウの名前", title), row("全画面で始める", full),
-    mk("p", "note", "次の「▶ 実行」から変わります。途中で変えたいときは、入出力の「画面の大きさ」などのブロックを使います。全画面は Alt + F4 で閉じられます。"), btns);
+  box.append(mk("h3", "", "ゲームの画面"), sizes, row("幅", w), row("高さ", h), row("ウィンドウの名前", title), row("全画面で始める", full), row("いつも速く動かす (-O2)", fast), row("GPU for を GPU で計算する", gpu),
+    mk("p", "note", "次の「▶ 実行」から変わります。途中で変えたいときは、入出力の「画面の大きさ」などのブロックを使います。全画面は Alt + F4 で閉じられます。「いつも速く動かす」は、計算の多い作品用です。速さが「確認用」でも最適化して動かします (始まるまで少し待ちます。変数の今の値は見られません)。「GPU で計算する」は、エディタ設定がオフでも、この作品だけ GPU を使います (OpenGL 4.3 がない PC では、CPU で計算します)。"), btns);
   dlg.append(box);
 }
 $("btnStage").addEventListener("click", openStageDialog);
@@ -2568,7 +2577,7 @@ async function doExport(as: ExportAs) {
     if (!(await prepareCpp("書き出し"))) return;
     const cpp = currentCpp();
     log("--- 書き出し中 (場所を選んでから、少し時間がかかります) ---");
-    const r = await window.api.exportGame({ cpp, fast: codesEdited() ? undefined : fastCpp, name: stageSet.title || projectName, as, gpuGl: editorSettings.gpuGl, projectDir, assets: await runAssets(cpp) });
+    const r = await window.api.exportGame({ cpp, fast: codesEdited() ? undefined : fastCpp, name: stageSet.title || projectName, as, gpuGl: useGpu(), projectDir, assets: await runAssets(cpp) });
     if (r.cancelled) { log("書き出しをやめました"); return; }
     if (!r.ok) { log(`書き出せませんでした:\n${r.log}`); if (r.missing) void openToolsDialog(); return; }
     log(`--- 書き出しました: ${r.dir} ---\n${EXPORT_NOTE[as][0]}`);
@@ -2596,12 +2605,13 @@ async function doRun(step = false) {
   const assets = await runAssets(cpp);
   if (my !== runToken) return; // 音を直している間に「停止」された
   const t0 = Date.now();
-  const opt = step ? "O0" : currentOpt(), marked = allMarks().filter((m) => !isDisabled(m.b)), watch = opt === "O0" && (step || marked.length > 0 || editorSettings.watch) && !codesEdited() ? watchCpp : undefined;
+  const opt = step ? "O0" : runOpt(), marked = allMarks().filter((m) => !isDisabled(m.b)), watch = opt === "O0" && (step || marked.length > 0 || editorSettings.watch) && !codesEdited() ? watchCpp : undefined;
+  if (opt !== "O0" && currentOpt() === "O0") log("この作品は「いつも速く動かす」がオンなので、最適化しています (右のパネルの「画面」で変えられます)");
   if (step && !watch) log("codes で編集したコードは、1 つずつ動かせません。ふつうに実行します");
   runMap = { lines: lastConv?.lineMap ?? [], orig: new Map(mergedIdToOrig), frames: /rt_next_frame|rt_stage_enable\(/.test(cpp), stops: new Set([...(watch ?? "").matchAll(/RT_(?:AT|HOT|SYNC|COLD)\((?:rt_c\d+, )?(\d+)[,)]/g)].map((m) => Number(m[1]))) };
   if (marked.length && !watch) log(`「ここで止まる」印では止まりません (${codesEdited() ? "codes で編集したコードを動かしているため" : opt === "O0" ? "このプログラムには、止まるための仕掛けを入れられませんでした" : "「確認用 (-O0)」のときだけ使えます"})`);
   else for (const m of marked) if (!markLines([m]).length) log(`「${blockTitle(DEFS[m.b.def])}」に付けた印では止まれません (実行の順番がないブロックです)`);
-  const r = await window.api.runBuild({ cpp, watch, fast: opt !== "O0" && !codesEdited() ? fastCpp : undefined, step, marks: watch ? markLines(marked).join() : "", opt, projectDir, turbo: editorSettings.turbo, gpuGl: editorSettings.gpuGl, assets });
+  const r = await window.api.runBuild({ cpp, watch, fast: opt !== "O0" && !codesEdited() ? fastCpp : undefined, step, marks: watch ? markLines(marked).join() : "", opt, projectDir, turbo: editorSettings.turbo, gpuGl: useGpu(), assets });
   if (my !== runToken) return; // ビルド中に「停止」された (遅れて終わったビルドは、実行しない)
   if (r.cancelled) { setRunning(false); return; }
   if (r.missing) { // プログラムの間違いではないので、エラーの代わりに入れ方を出す
@@ -2993,7 +3003,7 @@ async function checkProblems() {
   if (!list.some((d) => d.sev === "error") && window.api && conv.text) {
     const r = await window.api.compileIr(withAssets(conv.text));
     for (const d of r.diags ?? []) list.push({ id: d.line !== null ? conv.lineMap[d.line - 1] : undefined, msg: d.msg, sev: d.sev });
-    if (r.cpp && my === checkToken && !running) void window.api.warmBuild?.({ cpp: r.cpp, watch: currentOpt() === "O0" && editorSettings.watch, opt: currentOpt(), gpuGl: editorSettings.gpuGl });
+    if (r.cpp && my === checkToken && !running) void window.api.warmBuild?.({ cpp: r.cpp, watch: runOpt() === "O0" && editorSettings.watch, opt: runOpt(), gpuGl: useGpu() });
   }
   if (my !== checkToken) return;
   problems = list;

@@ -126,7 +126,7 @@ export function check(prog: Program): CheckResult {
   const copyErrs = new Set<string>(); // コピー・ムーブができないというエラーの文
   const lazy = new Map<Id, Diag[]>(); // template のクラスのメソッドで、この型では使えないもの
   const usedFns = new Set<Id>(); // 呼ばれているメソッド
-  const members: [number, Id][] = [];
+  const members: [number, Id][] = [], stdName = (at?: number) => { if (at !== undefined) members.push([at, "std"]); }; // "std": xs.size() など、標準のもの
   const push = (sev: "error" | "warning", msg: string, bid?: string) => {
     if (sev === "error") errN++;
     if (!diags.some((d) => d.bid === bid && d.msg === prefix + msg)) diags.push({ sev, msg: prefix + msg, bid }); // 同じエラーは1回だけ
@@ -1652,7 +1652,7 @@ export function check(prog: Program): CheckResult {
         if (!t) return null;
         if (t.k === "ptr") { err(`ポインタの項目は . ではなく -> で書きます (p->${e.nm ?? "x"})`, e.bid); return null; }
         if (t.k === "raw") return T.raw;
-        if (t.k === "pair" && (e.nm === "first" || e.nm === "second")) return e.nm === "first" ? t.a : t.b;
+        if (t.k === "pair" && (e.nm === "first" || e.nm === "second")) { stdName(e.at); return e.nm === "first" ? t.a : t.b; }
         if (t.k !== "struct") { err(`${typeStr(t)} には項目${e.nm ? `「${e.nm}」` : ""}がありません${t.k === "pair" ? " (first と second があります)" : t.k === "iter" ? "。イテレータの中身は it->名前 と書きます" : ""}`, e.bid); return null; }
         const found = findField(t.id, e.field, e.nm);
         if (found) {
@@ -1762,6 +1762,7 @@ export function check(prog: Program): CheckResult {
           if (!t0) return null;
           if (t0.k === "raw" || (t0.k !== "struct" && methodsOf(t0))) {
             const [of, ...args] = e.args;
+            if (t0.k !== "raw") stdName(e.at);
             Object.assign(e as object, { k: "cm", name: e.nm, of, args });
             return exInner(e);
           }
@@ -1918,6 +1919,8 @@ export function check(prog: Program): CheckResult {
         const b = checkBuiltin(e.name, e.args, e.bid);
         if (!b) return null;
         if (!b.ret) { err(`値を返さない組み込み関数「${e.name}」は式の中で使えません`, e.bid); return null; }
+        // std::sqrt(float) などの答えは、C++ では float (double ではない)
+        if (["sin", "cos", "sqrt", "atan2"].includes(e.name) && e.args.every((a) => a.ty && bare(a.ty).k === "float")) return { k: "float" };
         return b.ret;
       }
       case "list": {
@@ -2648,7 +2651,7 @@ export function check(prog: Program): CheckResult {
         if (s.fn === ".") {
           const t = ex(s.args[0]);
           if (!t) break;
-          if (t.k === "raw" || (t.k !== "struct" && methodsOf(t))) { toExpr({ k: "cm", name: s.nm, of: s.args[0], args: s.args.slice(1) }); break; }
+          if (t.k === "raw" || (t.k !== "struct" && methodsOf(t))) { if (t.k !== "raw") stdName(s.at); toExpr({ k: "cm", name: s.nm, of: s.args[0], args: s.args.slice(1) }); break; }
           if (!resolveMethod(s, s.bid)) { s.args.slice(1).forEach(inferT); break; }
           if ((s as { k: string }).k === "callv") { toExpr({ k: "callv", fn: s.fn, args: s.args }); break; }
         }

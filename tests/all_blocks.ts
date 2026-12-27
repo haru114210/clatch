@@ -257,6 +257,12 @@ program("3D (ウィンドウなし)", ({ b, main, p }) => main(
   p(b("op_add", { a: b("screen3d_x"), b: b("screen3d_y") })), b("camera3d", { x: "0", y: "10", z: "0.001" }), b("camera3d_angle", { deg: "60" }), b("light3d"), b("box3d"), b("fill_rect"), b("box3d_rad", { yaw: "0.5" }), b("ball3d"), b("cylinder3d"), b("cone3d"), b("line3d"), b("triangle3d"),
   p(b("op_lt", { a: b("abs", { x: b("ground3d_x", { sx: "320", sy: "240" }) }), b: "0.001" })), p(b("op_lt", { a: b("abs", { x: b("ground3d_z", { sx: "320", sy: "240" }) }), b: "0.001" })),
 ), `560\n1\n1\nf0 camera3d 0 10 0.001 0 0 0\nf0 camera3d_angle 60 0 0\nf0 light3d 0.45 1 0.55\nf0 box3d 0 0.5 0 1 1 1 FF8A3DFF\nf0 fill_rect 0 0 32 32 0000FFFF\nf0 box3d_rad 0 0.5 0 1 1 1 0.5 0 0 FF8A3DFF\nf0 ball3d 0 1 0 1 3D9BFFFF\nf0 cylinder3d 0 1 0 0.5 2 4CAF50FF\nf0 cone3d 0 1 0 1 2 4CAF50FF\nf0 line3d 0 0 0 2 2 0 0.1 333333FF\nf0 triangle3d -1 0 0 1 0 0 0 2 0 E91E63FF`);
+program("3D モデル (ウィンドウなし)", ({ b, main }) => main(
+  b("write_text_file", { path: '"model.obj"', text: '"v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\n"' }), b("model3d", { x: "1", yaw: "0.5" }), b("model3d_rad", { size: "2", roll: "1", color: "0xFF000080" }),
+), "f0 model3d_rad model.obj 1 0 0 1 0.5 0 0 FFFFFFFF\nf0 model3d_rad model.obj 0 0 0 2 0 0 1 FF000080");
+program("3D モデル: ファイルがない", ({ b, main }) => main(b("model3d", { file: '"nothing.obj"' })), "", { err: "ファイル「nothing.obj」を開けません" });
+program("3D モデル: 形がない", ({ b, main }) => main(b("write_text_file", { path: '"empty.obj"', text: '"v 0 0 0\\n"' }), b("model3d", { file: '"empty.obj"' })), "", { err: "3D の形 (面) がありません" });
+program("3D モデル: こわれたファイル", ({ b, main }) => main(b("write_text_file", { path: '"bad.obj"', text: '"v 0 0 0\\nf 1 2 9\\n"' }), b("model3d", { file: '"bad.obj"' })), "", { err: "がこわれています" });
 program("3D: カメラの場所と見る所が同じ", ({ b, main }) => main(b("camera3d", { x: "1", y: "2", z: "3", lx: "1", ly: "2", lz: "3" })), "", { err: "カメラの場所と、見る所が同じです" });
 program("画面の大きさ・名前・全画面", ({ b, main, p }) => main(b("window_size"), p("stage_width * 1000 + stage_height"), b("window_size"), b("window_title"), b("fullscreen"), b("fullscreen", { on: "false" })),
   "window_size 800 600\n800600\nwindow_title ぼくのゲーム\nfullscreen on\nfullscreen off");
