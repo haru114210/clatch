@@ -97,6 +97,9 @@ section { padding: 88px 0 0; }
 .steps { margin: 14px 0 0; padding-left: 1.4em; }
 .steps li { margin-top: 8px; padding-left: 4px; }
 .steps li::marker { color: var(--pop); font-weight: 700; }
+.src { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 56px; }
+.src p { color: var(--fg2); margin-top: 10px; }
+.src .small { color: var(--fg3); margin-top: 12px; }
 pre.cmd { font: 400 .92rem/1.7 var(--mono); background: var(--deep); padding: 10px 14px; margin: 8px 0 0; overflow-x: auto; }
 
 .ask { margin-top: 26px; border-top: 1px solid var(--line); }
@@ -108,7 +111,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; padding-top: 28px; }
-  .demo > div, .can, .start { grid-template-columns: 1fr; }
+  .demo > div, .can, .start, .src { grid-template-columns: 1fr; }
   .games { grid-template-columns: 1fr 1fr; } .games figure { grid-column: span 1; } .games figure.big { grid-column: span 2; }
   section { padding-top: 68px; }
 }
@@ -177,10 +180,13 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
       <h2>始め方</h2>
       <p class="lead">ブロックを動かすには g++ が要ります。なければ、CLatch が入れ方を教えます。</p>
       <div class="start">
-        <div class="box cut"><h3>Windows</h3><ol class="steps"><li><a href="download/">Windows 版</a>をダウンロードして、zip を全部展開する。</li><li>中の <code>CLatch.exe</code> をダブルクリックする。</li><li>g++ と SDL3 がなければ、画面の案内のとおりに入れる。</li></ol></div>
-        <div class="box cut"><h3>Linux</h3><ol class="steps"><li><a href="download/">Linux 版</a>をダウンロードして、展開する。<pre class="cmd">tar xf clatch-linux-x64.tar.gz</pre></li><li>g++ を入れる。<pre class="cmd">sudo apt install -y g++</pre></li><li>起動する。<pre class="cmd">./clatch-linux-x64/clatch</pre></li></ol></div>
+        <div class="box cut"><h3>Windows 版</h3><ol class="steps"><li><a href="download/">Windows 版</a>をダウンロードして、zip を全部展開する。</li><li>中の <code>CLatch.exe</code> をダブルクリックする。</li><li>g++ と SDL3 がなければ、画面の案内のとおりに入れる。</li></ol></div>
+        <div class="box cut"><h3>Linux 版</h3><ol class="steps"><li><a href="download/">Linux 版</a>をダウンロードして、展開する。<pre class="cmd">tar xf clatch-linux-x64.tar.gz</pre></li><li>g++ を入れる。<pre class="cmd">sudo apt install -y g++</pre></li><li>起動する。<pre class="cmd">./clatch-linux-x64/clatch</pre></li></ol></div>
       </div>
-      <p class="small">コードを見たい人や改造したい人は、<a href="download/">ソース版</a>もあります。</p>
+      <div class="box cut src">
+        <div><h3>ソース版</h3><p>中のコードを見たい人や、改造したい人向けです。Windows と Linux で共通の zip を、<a href="download/">ダウンロードページ</a>の下の段から取れます。</p></div>
+        <ol class="steps"><li><a href="https://nodejs.org/ja/download">Node.js</a> (22.12 以降) を入れる。</li><li>zip を全部展開する。</li><li>Windows では <code>start.bat</code> をダブルクリックする。Linux では <code>bash start.sh</code> を実行する。最初の 1 回は、部品を取ってくるので数分かかることがあります。</li><li>g++ などの足りないものは、画面の案内のとおりに入れる。</li></ol>
+      </div>
     </section>
 
     <section>

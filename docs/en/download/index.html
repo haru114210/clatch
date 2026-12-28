@@ -97,6 +97,9 @@ section { padding: 88px 0 0; }
 .steps { margin: 14px 0 0; padding-left: 1.4em; }
 .steps li { margin-top: 8px; padding-left: 4px; }
 .steps li::marker { color: var(--pop); font-weight: 700; }
+.src { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 56px; }
+.src p { color: var(--fg2); margin-top: 10px; }
+.src .small { color: var(--fg3); margin-top: 12px; }
 pre.cmd { font: 400 .92rem/1.7 var(--mono); background: var(--deep); padding: 10px 14px; margin: 8px 0 0; overflow-x: auto; }
 
 .ask { margin-top: 26px; border-top: 1px solid var(--line); }
@@ -108,7 +111,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; padding-top: 28px; }
-  .demo > div, .can, .start { grid-template-columns: 1fr; }
+  .demo > div, .can, .start, .src { grid-template-columns: 1fr; }
   .games { grid-template-columns: 1fr 1fr; } .games figure { grid-column: span 1; } .games figure.big { grid-column: span 2; }
   section { padding-top: 68px; }
 }
@@ -125,11 +128,9 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 .top h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 900; }
 .box .btn { margin-top: 16px; }
 .box > p { color: var(--fg2); }
-.src .small + p { margin-top: 10px; color: var(--fg2); }
 .box > p.small { color: var(--fg3); }
-.src { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 56px; }
 section.next { padding-top: 64px; }
-@media (max-width: 860px) { .src { grid-template-columns: 1fr; } section.next { padding-top: 52px; } }
+@media (max-width: 860px) { section.next { padding-top: 52px; } }
 </style>
 </head>
 <body>
