@@ -125,7 +125,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 <div class="wrap">
   <header class="bar">
     <a href="./"><img src="../img/clatch.svg" alt="CLatch" width="505" height="117"></a>
-    <nav><a href="#samples">Samples</a><a href="#start">Start</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a><a href="../" lang="ja" hreflang="ja">日本語</a></nav>
+    <nav><a href="#samples">Samples</a><a href="download/">Download</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a><a href="../" lang="ja" hreflang="ja">日本語</a></nav>
   </header>
 
   <main>
@@ -133,8 +133,8 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
       <h1><span>Snap blocks.</span><span>Run real C++.</span></h1>
       <div>
         <p>CLatch is an editor where you build real C++ out of Scratch-style blocks. It's a path from blocks to written code.</p>
-        <div class="go"><a class="btn cut" href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">Download (zip)</a><a class="btn sub cut" href="#start">How to start</a></div>
-        <p class="small">Free, about 5 MB, for Windows and Linux. The editor itself is in Japanese only for now.</p>
+        <div class="go"><a class="btn cut" href="download/">Download</a><a class="btn sub cut" href="#start">How to start</a></div>
+        <p class="small">Free, for Windows and Linux. The editor itself is in Japanese only for now.</p>
       </div>
     </div>
 
@@ -220,12 +220,12 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 
     <section id="start">
       <h2>Get started</h2>
-      <p class="lead">You need Node.js and g++. If something is missing, CLatch tells you how to install it (in Japanese).</p>
+      <p class="lead">Running your blocks needs g++. If it's missing, CLatch shows how to install it (in Japanese).</p>
       <div class="start">
-        <div class="box cut"><h3>Windows</h3><ol class="steps"><li>Install <a href="https://nodejs.org/en/download">Node.js</a> (22.12 or later).</li><li>Download the <a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> and extract all of it.</li><li>Double-click <code>start.bat</code>.</li><li>If g++ or SDL3 is missing, follow the steps on screen.</li></ol></div>
-        <div class="box cut"><h3>Linux</h3><ol class="steps"><li>Install <a href="https://nodejs.org/en/download">Node.js</a> (22.12 or later) and g++.<pre class="cmd">sudo apt install -y g++</pre></li><li>Download the <a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> and extract all of it.</li><li>In that folder, run:<pre class="cmd">bash start.sh</pre></li></ol></div>
+        <div class="box cut"><h3>Windows</h3><ol class="steps"><li>Download the <a href="download/">Windows version</a> and extract the whole zip.</li><li>Double-click <code>CLatch.exe</code> inside.</li><li>If g++ or SDL3 is missing, follow the steps on screen.</li></ol></div>
+        <div class="box cut"><h3>Linux</h3><ol class="steps"><li>Download the <a href="download/">Linux version</a> and extract it.<pre class="cmd">tar xf clatch-linux-x64.tar.gz</pre></li><li>Install g++.<pre class="cmd">sudo apt install -y g++</pre></li><li>Start it.<pre class="cmd">./clatch-linux-x64/clatch</pre></li></ol></div>
       </div>
-      <p class="small">The first start can take a few minutes while it fetches its parts.</p>
+      <p class="small">Want to read or change the code? There is a <a href="download/">source version</a> too.</p>
     </section>
 
     <section>

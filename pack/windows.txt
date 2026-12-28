@@ -1,0 +1,85 @@
+CLatch (クラッチ) Windows 版 {{VERSION}}
+ブロックで本物の C++ を組むエディタ
+https://haru114210.github.io/clatch/
+
+(English below)
+
+
+■ 始め方
+
+1. zip を全部展開します (右クリック →「すべて展開」)。
+2. 中の CLatch.exe をダブルクリックします。Node.js は要りません。
+3. ブロックを動かすには、g++ と SDL3 が要ります。
+   ないときは、エディタが順番に入れ方を出すので、そのとおりに進めてください。
+   (あとから見るとき: option →「g++ と SDL3 の確認…」)
+
+「Windows によって PC が保護されました」と出たら
+   「詳細情報」→「実行」で開けます。個人で作ったアプリで、発行元の証明が付いていないためです。
+
+
+■ 最初の 1 本
+
+1. 上の「load ▾」から、サンプルを 1 つ選びます。
+2. 「▶ 実行」(F5) を押します。1 回目は、始まるまで少し待ちます。
+3. codes タブで、ブロックからできた C++ を読めます。
+キーの一覧は F1 です。
+
+
+■ 使えるパソコン
+
+- 64 ビットの Windows 10 か 11
+- 3D のブロックは OpenGL 3.3、GPU for と「はてしない島 3D」は OpenGL 4.3 が要ります
+
+
+■ 新しい版にするとき・消すとき
+
+- 新しい版にする: 新しい zip を別の場所に展開して、古いフォルダを消します。設定と自動保存は、そのまま引きつぎます。
+- 消す: フォルダごと消します。設定と自動保存も消すなら、エクスプローラーの場所の欄に %APPDATA%\clatch と入れて、出てきたフォルダを消します。
+  先に、自分の作品 (.clatch.json) をこのフォルダに保存していないか確かめてください。
+
+
+■ 困ったとき
+
+https://github.com/haru114210/clatch/issues に、出ている文と、使っている Windows を書いてください。
+F12 で出る画面の Console の赤い文も付けてもらえると、助かります。
+
+
+■ 中に入っているもの
+
+CLatch.exe                    エディタ
+resources\app\README.md       くわしい使い方
+resources\app\examples        サンプル
+LICENSE.txt                   CLatch のライセンス (MIT)
+LICENSE.electron.txt、LICENSES.chromium.html   中で使っている Electron のライセンス
+
+
+----------------------------------------------------------------
+CLatch for Windows {{VERSION}} - build real C++ out of blocks
+https://haru114210.github.io/clatch/en/
+
+The editor itself (blocks, menus and messages) is in Japanese only for now.
+
+1. Extract the whole zip.
+2. Double-click CLatch.exe. You don't need Node.js.
+3. Running your blocks needs g++ and SDL3. If they are missing, the editor lists
+   the commands to install them. They are, in PowerShell, from top to bottom:
+
+   winget install -e --id MSYS2.MSYS2
+   C:\msys64\usr\bin\bash.exe -lc "pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3"
+   [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";C:\msys64\ucrt64\bin", "User")
+
+   Then restart CLatch.
+
+If "Windows protected your PC" appears, choose "More info", then "Run anyway".
+It appears because the app has no publisher certificate.
+
+To try it: open a sample from "load ▾" and press the run button "▶ 実行" (F5).
+
+Needs 64-bit Windows 10 or 11. 3D blocks need OpenGL 3.3; "GPU for" and the
+Endless Island 3D sample need OpenGL 4.3.
+
+To update, extract the new zip somewhere else and delete the old folder. Settings
+and autosave are kept in %APPDATA%\clatch.
+
+Problems: https://github.com/haru114210/clatch/issues
+License: MIT (LICENSE.txt). Electron's licenses are included too.

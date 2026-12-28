@@ -27,4 +27,7 @@ fi
 
 echo "起動しています..."
 node build.cjs || fail "$STUCK"
-exec node node_modules/electron/cli.js .
+# 窓を切り離して動かす仕組み (サンドボックス) を、この Linux の設定が許していないときは、なしで起動する (そのままだと、窓が開かずに終わる)
+SAFE=""
+[ -u node_modules/electron/dist/chrome-sandbox ] || unshare -Ur true 2>/dev/null || SAFE="--no-sandbox"
+exec node node_modules/electron/cli.js $SAFE .

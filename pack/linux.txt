@@ -1,0 +1,110 @@
+CLatch (クラッチ) Linux 版 {{VERSION}}
+ブロックで本物の C++ を組むエディタ
+https://haru114210.github.io/clatch/
+
+(English below)
+
+
+■ 始め方
+
+1. ダウンロードした場所で、展開します。
+
+   tar xf clatch-linux-x64.tar.gz
+
+2. g++ がなければ入れます (Ubuntu・Debian の場合)。
+
+   sudo apt install -y g++
+
+3. 起動します。Node.js と SDL3 は要りません (SDL3 は中に入っています)。
+
+   ./clatch-linux-x64/clatch
+
+
+■ 最初の 1 本
+
+1. 上の「load ▾」から、サンプルを 1 つ選びます。
+2. 「▶ 実行」(F5) を押します。1 回目は、始まるまで少し待ちます。
+3. codes タブで、ブロックからできた C++ を読めます。
+キーの一覧は F1 です。
+
+
+■ 使えるパソコン
+
+- ふつうの PC (x64) の、画面のある Linux。Ubuntu 24.04 で確かめています
+- 中の SDL3 は Ubuntu 24.04 で組み立てたものです。それより古い Linux では、自分で SDL3 を入れてください
+- 3D のブロックは OpenGL 3.3、GPU for と「はてしない島 3D」は OpenGL 4.3 が要ります
+
+
+■ 起動しないとき
+
+- 「error while loading shared libraries」と出る
+  画面のための部品が足りません。Ubuntu 24.04 なら、次で入ります。
+
+   sudo apt install -y libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+
+- 「libva error」や「dbus」の文が出るだけで、窓が開いている
+  そのまま使えます。
+
+- サンドボックスについて
+  Electron は、画面の部分をサンドボックス (ほかから切り離した場所) で動かします。
+  Ubuntu 24.04 など、設定でそれが使えない Linux では、サンドボックスなしで起動します。
+  サンドボックスを使いたいときは、次を 1 回だけ実行してください。
+
+   cd clatch-linux-x64
+   sudo chown root:root chrome-sandbox
+   sudo chmod 4755 chrome-sandbox
+
+
+■ 新しい版にするとき・消すとき
+
+- 新しい版にする: 古いフォルダを消してから、新しいものを展開します。設定と自動保存は、そのまま引きつぎます。
+- 消す: フォルダごと消します。設定と自動保存も消すなら、~/.config/clatch も消します。
+  先に、自分の作品 (.clatch.json) をこのフォルダに保存していないか確かめてください。
+
+
+■ 困ったとき
+
+https://github.com/haru114210/clatch/issues に、ターミナルに出ている文と、使っている Linux の名前と版を書いてください。
+
+
+■ 中に入っているもの
+
+clatch                        起動するファイル
+resources/app/README.md       くわしい使い方
+resources/app/examples        サンプル
+LICENSE.txt                   CLatch のライセンス (MIT)
+resources/app/vendor/sdl3-linux-x64/LICENSE.txt   SDL3 のライセンス
+LICENSE.electron.txt、LICENSES.chromium.html      中で使っている Electron のライセンス
+
+
+----------------------------------------------------------------
+CLatch for Linux {{VERSION}} - build real C++ out of blocks
+https://haru114210.github.io/clatch/en/
+
+The editor itself (blocks, menus and messages) is in Japanese only for now.
+
+1. Extract it:            tar xf clatch-linux-x64.tar.gz
+2. Install g++ if needed: sudo apt install -y g++
+3. Start it:              ./clatch-linux-x64/clatch
+
+You don't need Node.js or SDL3 (SDL3 is bundled).
+
+To try it: open a sample from "load ▾" and press the run button "▶ 実行" (F5).
+
+Needs an x64 PC with a desktop. Tested on Ubuntu 24.04. The bundled SDL3 was built
+there, so install SDL3 yourself on an older Linux. 3D blocks need OpenGL 3.3;
+"GPU for" and the Endless Island 3D sample need OpenGL 4.3.
+
+If you see "error while loading shared libraries", on Ubuntu 24.04 run:
+   sudo apt install -y libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+
+About the sandbox: Electron normally runs the window in a sandbox. Where the system
+doesn't allow that (Ubuntu 24.04 by default), CLatch starts without it. To use the
+sandbox, run this once inside the clatch-linux-x64 folder:
+   sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
+
+To update, delete the old folder and extract the new one. Settings and autosave are
+kept in ~/.config/clatch.
+
+Problems: https://github.com/haru114210/clatch/issues
+License: MIT (LICENSE.txt). The licenses of SDL3 and Electron are included too.

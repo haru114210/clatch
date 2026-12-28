@@ -6,8 +6,13 @@
 
 読みは「クラッチ」。前の名前は BlockLab。前の名前のときのプロジェクト (`.blocklab.json`)・設定・自動保存・バックパックは、そのまま使える。
 
-## エディタを動かす (Electron)
-必要: Node.js 22.12 以降 (npm つき)。
+## 使い始める
+すぐ使うなら、[ダウンロードページ](https://haru114210.github.io/clatch/download/)の **Windows 版** (zip・約 150MB) か **Linux 版** (tar.gz・約 130MB) を展開して開く。Node.js は要らない。始め方は、中の `README.txt` にある。
+
+ブロックを動かすには、どの版でも g++ が要る (Windows では SDL3 も)。ないときは、エディタが入れ方を教える。
+
+## ソース版を動かす (Electron)
+このフォルダ (ソース版の zip) から動かすとき。必要: Node.js 22.12 以降 (npm つき)。
 
 **Windows では `start.bat` をダブルクリックする。** 最初の1回は、必要なものを入れてから起動する (数分かかることがある)。Node.js がないときは、入れ方が出る。
 zip でもらったときは、先に全部展開する。
@@ -171,7 +176,7 @@ zip でもらったときは、先に全部展開する。
 - 範囲 for は、`for (double x : xs)` や `for (const string& s : names)` のように、型を書ける
 
 ### ホームページ
-`docs/` にある (日本語は `docs/index.html`、英語は `docs/en/`)。直すときは `home/page.html` と英語の訳 `home/en.mjs` を変えて、`node home/page.mjs` で作り直す。訳が足りないと、止まって知らせる。
+`docs/` にある (日本語は `docs/index.html` と `docs/download/`、英語は `docs/en/`)。直すときは `home/page.html` (英語の訳は `home/en.mjs`) か、ダウンロードページの `home/download.html` (`home/en-download.mjs`) を変えて、`node home/page.mjs` で作り直す。訳が足りないと、止まって知らせる。
 
 ### まだのもの
 - C++ では、`template <typename T> operator T()`、static や virtual の関数の `noexcept`、`noexcept(条件)`、`template <>` (決まった型のときだけ別の中身にする)、`f<N - 1>()` のような型の計算、`constexpr` の関数、関数ポインタの配列・vector、`void*`、型を書く所の `decltype(…)`、`using Base::Base` (親のコンストラクタをそのまま使う)、namespace の中のクラス、`&Person::age` (項目を指すもの)、項目の最初の値に同じクラスのほかの項目を使うこと (static は使える)。`list<int>` は `vector<int>` と同じで、つながったリスト (`std::list`) ではない。「C++ { }」のブロックに書けば使える
@@ -271,7 +276,7 @@ zip でもらったときは、先に全部展開する。
     node bench/run.ts                            # 速さを測る: 実行中。ONLY=calc / par / draw、CASE=sort で一部だけ (draw はゲームの窓が開く)。前の結果は bench/ の before-*.json (速くする前) と after-*.json
     node bench/table.ts                          # 速さを測る: 分野ごとの「1 秒に何回」を 1 枚の表にする (bench/table.html。約 2 分)。CLatch の 3 つの設定と、手で書いた C++ を比べる
     node bench/scratch.ts                        # 速さを測る: ScratchBench と同じ種類のテストを測って、公開されている xyo-cpp や TurboWarp の数字と並べる (bench/scratch.html。約 1 分)。上に、種目ごとに CLatch と相手を並べたグラフ (目盛り 1 つで 10 倍。CLatch の設定と、負けている種目だけを選べる)、下に数字の表。色は、どちらの表も、その列の 1 位を 100% とした割合。CASE=種目の名前 や MODE=はじめ・O2・O3 を付けると、そこだけ測る (表は作らない)。CPP=ファイル (はじめの設定) や CPPF=ファイル (O2・O3) で、測った C++ も書き出す。くり返しは、CLatch も相手も g++ などが消してよい、同じ条件 (KEEP=1 を付けると、CLatch には本当に回させる)。相手の数字は bench/scratch-bench.json
-    node pack.cjs                                # Node.js のいらない Windows 版を作る (out/clatch-win-x64.zip。約 147MB。Windows だけ)
+    node pack.cjs                                # Node.js のいらない Windows 版と Linux 版を作る (out/clatch-win-x64.zip と out/clatch-linux-x64.tar.gz。Windows で動かす。win か linux を付けると片方だけ。Linux 用の Electron は、最初の 1 回だけダウンロードする)
     node bench/gpu.ts                            # 速さを測る: ふつうの for・CPU for・GPU for をゲームの中で比べる (小さい窓が開く。約 1 分)
                                                  # bench/build.ts と run.ts は、MODE=確認用 で最適化の種類を選べる。B_PCH=フォルダ で、先に作った部品を次も使う
     node tests/exporter.ts                       # ゲームの書き出し。本物の g++ と SDL3 で書き出して動かす (Windows・Linux)

@@ -125,7 +125,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 <div class="wrap">
   <header class="bar">
     <a href="./"><img src="{{IMG}}img/clatch.svg" alt="CLatch" width="505" height="117"></a>
-    <nav><a href="#samples">サンプル</a><a href="#start">始め方</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a>{{OTHER}}</nav>
+    <nav><a href="#samples">サンプル</a><a href="download/">ダウンロード</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a>{{OTHER}}</nav>
   </header>
 
   <main>
@@ -133,8 +133,8 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
       <h1><span>ブロックで組んで、</span><span>C++ で動かす。</span></h1>
       <div>
         <p>CLatch (クラッチ) は、Scratch のようなブロックで本物の C++ を組むエディタです。ブロックに慣れた人が、文字のコードへ進むための道になります。</p>
-        <div class="go"><a class="btn cut" href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">ダウンロード (zip)</a><a class="btn sub cut" href="#start">始め方を見る</a></div>
-        <p class="small">無料・約 5MB・Windows と Linux 用</p>
+        <div class="go"><a class="btn cut" href="download/">ダウンロード</a><a class="btn sub cut" href="#start">始め方を見る</a></div>
+        <p class="small">無料・Windows 版と Linux 版</p>
       </div>
     </div>
 
@@ -175,12 +175,12 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
 
     <section id="start">
       <h2>始め方</h2>
-      <p class="lead">Node.js と g++ が要ります。足りないものがあれば、CLatch が入れ方を教えます。</p>
+      <p class="lead">ブロックを動かすには g++ が要ります。なければ、CLatch が入れ方を教えます。</p>
       <div class="start">
-        <div class="box cut"><h3>Windows</h3><ol class="steps"><li><a href="https://nodejs.org/ja/download">Node.js</a> (22.12 以降) を入れる。</li><li><a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> をダウンロードして、全部展開する。</li><li><code>start.bat</code> をダブルクリックする。</li><li>g++ と SDL3 がなければ、画面の案内のとおりに入れる。</li></ol></div>
-        <div class="box cut"><h3>Linux</h3><ol class="steps"><li><a href="https://nodejs.org/ja/download">Node.js</a> (22.12 以降) と g++ を入れる。<pre class="cmd">sudo apt install -y g++</pre></li><li><a href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">zip</a> をダウンロードして、全部展開する。</li><li>そのフォルダで、次を実行する。<pre class="cmd">bash start.sh</pre></li></ol></div>
+        <div class="box cut"><h3>Windows</h3><ol class="steps"><li><a href="download/">Windows 版</a>をダウンロードして、zip を全部展開する。</li><li>中の <code>CLatch.exe</code> をダブルクリックする。</li><li>g++ と SDL3 がなければ、画面の案内のとおりに入れる。</li></ol></div>
+        <div class="box cut"><h3>Linux</h3><ol class="steps"><li><a href="download/">Linux 版</a>をダウンロードして、展開する。<pre class="cmd">tar xf clatch-linux-x64.tar.gz</pre></li><li>g++ を入れる。<pre class="cmd">sudo apt install -y g++</pre></li><li>起動する。<pre class="cmd">./clatch-linux-x64/clatch</pre></li></ol></div>
       </div>
-      <p class="small">最初の 1 回は、部品を取ってくるので数分かかることがあります。</p>
+      <p class="small">コードを見たい人や改造したい人は、<a href="download/">ソース版</a>もあります。</p>
     </section>
 
     <section>

@@ -8,7 +8,13 @@ CLatch is a desktop editor where you build real C++ out of Scratch-style blocks.
 
 **The editor itself (blocks, menus and messages) is in Japanese only for now.** This page covers the essentials. The [Japanese README](README.md) has every detail.
 
-## Run it
+## Get started
+
+To just use it, get the **Windows** (zip, about 150 MB) or **Linux** (tar.gz, about 130 MB) version from the [download page](https://haru114210.github.io/clatch/en/download/), extract it and open it. You don't need Node.js. The included `README.txt` has the steps.
+
+Running your blocks needs g++ in every version (and SDL3 on Windows). If something is missing, the editor shows how to install it.
+
+## Run from source
 
 You need Node.js 22.12 or later (with npm) and g++. If you downloaded the zip, extract all of it first.
 
@@ -44,9 +50,9 @@ Press F1 in the editor for the list of shortcuts. Samples are under "load ▾".
 
 **Endless Island 3D** (はてしない島 3D) is a path-traced world of sea, clouds, forests, caves and floating islands. You can walk, dig and fly through it. It needs OpenGL 4.3 and is very slow without a GPU. The build takes about 15 seconds, and the first start takes about 10 more to prepare the GPU.
 
-## Build a Windows version that needs no Node.js
+## Build the Windows and Linux versions
 
-Run `node pack.cjs` on Windows after `npm install`. It makes `out/clatch-win-x64.zip` (about 147 MB). g++ is still needed to run your programs.
+Run `node pack.cjs` on Windows after `npm install`. It makes `out/clatch-win-x64.zip` and `out/clatch-linux-x64.tar.gz`. The first run downloads Electron for Linux (about 120 MB).
 
 ## License
 

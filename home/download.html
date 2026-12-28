@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLatch のダウンロード</title>
+<meta name="description" content="ブロックで C++ を組むエディタ CLatch の、Windows 版・Linux 版・ソース版をダウンロードできます。無料です。">
+<meta property="og:title" content="CLatch のダウンロード">
+<meta property="og:description" content="Windows 版・Linux 版・ソース版。無料です。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CLatch">
+<meta property="og:url" content="https://haru114210.github.io/clatch/{{PATH}}">
+<meta property="og:image" content="https://haru114210.github.io/clatch/img/ball.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5d61da">
+<link rel="canonical" href="https://haru114210.github.io/clatch/{{PATH}}">
+<link rel="alternate" hreflang="ja" href="https://haru114210.github.io/clatch/download/">
+<link rel="alternate" hreflang="en" href="https://haru114210.github.io/clatch/en/download/">
+<link rel="alternate" hreflang="x-default" href="https://haru114210.github.io/clatch/en/download/">
+<link rel="icon" href="{{IMG}}img/icon.png">
+{{STYLE}}
+<style>
+.top { padding: 40px 0 0; }
+.top h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 900; }
+.box .btn { margin-top: 16px; }
+.box > p { color: var(--fg2); }
+.src .small + p { margin-top: 10px; color: var(--fg2); }
+.box > p.small { color: var(--fg3); }
+.src { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 56px; }
+section.next { padding-top: 64px; }
+@media (max-width: 860px) { .src { grid-template-columns: 1fr; } section.next { padding-top: 52px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <a href="../"><img src="{{IMG}}img/clatch.svg" alt="CLatch" width="505" height="117"></a>
+    <nav><a href="../">ホーム</a><a class="gh" href="https://github.com/haru114210/clatch">GitHub</a>{{OTHER}}</nav>
+  </header>
+
+  <main>
+    <div class="top">
+      <h1>ダウンロード</h1>
+      <p class="lead">無料です。Windows 版と Linux 版は、展開するだけで開けます。ブロックを動かすときに、g++ (C++ をプログラムに変える無料のソフト) が要ります。</p>
+      <div class="start">
+        <div class="box cut">
+          <h2>Windows 版</h2>
+          <a class="btn cut" href="{{REL}}clatch-win-x64.zip">Windows 版をダウンロード</a>
+          <p class="small">zip・約 150MB・64 ビットの Windows 10 / 11</p>
+          <ol class="steps"><li>zip を全部展開する。</li><li>中の <code>CLatch.exe</code> をダブルクリックする。</li><li>g++ と SDL3 がなければ、画面の案内のとおりに入れる。</li></ol>
+        </div>
+        <div class="box cut">
+          <h2>Linux 版</h2>
+          <a class="btn cut" href="{{REL}}clatch-linux-x64.tar.gz">Linux 版をダウンロード</a>
+          <p class="small">tar.gz・約 130MB・x64 (Ubuntu 24.04 で確認)</p>
+          <ol class="steps"><li>展開する。<pre class="cmd">tar xf clatch-linux-x64.tar.gz</pre></li><li>g++ がなければ入れる。SDL3 は中に入っています。<pre class="cmd">sudo apt install -y g++</pre></li><li>起動する。<pre class="cmd">./clatch-linux-x64/clatch</pre></li></ol>
+        </div>
+      </div>
+      <div class="box cut src">
+        <div>
+          <h2>ソース版</h2>
+          <a class="btn sub cut" href="https://github.com/haru114210/clatch/archive/refs/heads/main.zip">ソース版をダウンロード</a>
+          <p class="small">zip・約 5MB・Windows と Linux で共通</p>
+          <p>中のコードを見たい人や、改造したい人向けです。いつも、いちばん新しい中身です。</p>
+        </div>
+        <ol class="steps"><li><a href="https://nodejs.org/ja/download">Node.js</a> (22.12 以降) を入れる。</li><li>zip を全部展開する。</li><li>Windows では <code>start.bat</code> をダブルクリックする。Linux では <code>bash start.sh</code> を実行する。最初の 1 回は、部品を取ってくるので数分かかることがあります。</li><li>g++ などの足りないものは、画面の案内のとおりに入れる。</li></ol>
+      </div>
+    </div>
+
+    <section class="next">
+      <h2>困ったとき</h2>
+      <div class="ask">
+        <details><summary>「Windows によって PC が保護されました」と出る</summary><p>「詳細情報」を押して、「実行」を選ぶと開けます。個人で作ったアプリで、発行元の証明が付いていないため、最初に出ます。</p></details>
+        <details><summary>「▶ 実行」で g++ が見つからないと出る</summary><p>option の「g++ と SDL3 の確認…」を開くと、足りないものと、コピーできるコマンドが順番に出ます。全部入れたら、CLatch を開き直してください。</p></details>
+        <details><summary>Linux で窓が開かない</summary><p><code>error while loading shared libraries</code> と出るときは、画面のための部品が足りません。Ubuntu 24.04 なら、<code>sudo apt install -y libgtk-3-0t64 libnss3 libgbm1 libasound2t64</code> で入ります。ほかの場合は、中の <code>README.txt</code> を見てください。</p></details>
+        <details><summary>新しい版にしたい</summary><p>新しいものをダウンロードして展開し、古いフォルダを消します。設定と自動保存は、そのまま引きつぎます。消す前に、自分の作品を古いフォルダの中に保存していないか確かめてください。</p></details>
+        <details><summary>Mac 版はありますか？</summary><p>まだありません。</p></details>
+        <details><summary>直らないときは？</summary><p><a href="https://github.com/haru114210/clatch/issues">GitHub の Issues</a> に、出ている文と、使っている OS を書いてください。前の版は <a href="https://github.com/haru114210/clatch/releases">Releases</a> にあります。</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><span>CLatch</span><span>MIT License</span><a href="https://github.com/haru114210/clatch">GitHub で見る</a></footer>
+</div>
+</body>
+</html>

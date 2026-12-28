@@ -1,36 +1,35 @@
-// Node.js を入れなくても使える Windows 版を作る: node pack.cjs → out/clatch-win-x64/ と out/clatch-win-x64.zip
-// node_modules に入っている Electron に、組み立てたエディタを入れるだけ (新しく何かをダウンロードはしない)。g++ と SDL3 は、使う人が入れる (エディタが入れ方を教える)
-const fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
+// Node.js を入れなくても使える版を作る: node pack.cjs → out/clatch-win-x64.zip と out/clatch-linux-x64.tar.gz (node pack.cjs win か linux で、片方だけ)
+// Electron に、組み立てたエディタを入れるだけ。Windows 用の Electron は node_modules のもの、Linux 用は同じ版を公式の場所から取ってきて out/electron に残す。
+// g++ は、使う人が入れる (エディタが入れ方を教える)。Windows では SDL3 も
+const fs = require("node:fs"), path = require("node:path"), zlib = require("node:zlib"), { spawnSync } = require("node:child_process");
 
-const root = __dirname, from = path.join(root, "node_modules", "electron", "dist"), out = path.join(root, "out"), name = "clatch-win-x64", to = path.join(out, name), zip = `${to}.zip`;
-if (process.platform !== "win32" || !fs.existsSync(path.join(from, "electron.exe"))) { console.error("Windows で、npm install をしてから動かしてください"); process.exit(1); }
+const root = __dirname, out = path.join(root, "out"), only = process.argv[2];
+const stop = (t) => { console.error(t); process.exit(1); };
+if (process.platform !== "win32") stop("Windows で動かしてください (Linux 版も Windows で作ります)");
+if (only && only !== "win" && only !== "linux") stop("node pack.cjs / node pack.cjs win / node pack.cjs linux のどれかです");
 const made = spawnSync(process.execPath, [path.join(root, "build.cjs")], { stdio: "inherit" });
 if (made.status !== 0) process.exit(1);
-
-fs.rmSync(to, { recursive: true, force: true });
-fs.rmSync(zip, { force: true });
-// Electron の本体。画面の文字は日本語と英語だけ残す
-fs.cpSync(from, to, { recursive: true, filter: (f) => !/default_app\.asar$/.test(f) && !(path.basename(path.dirname(f)) === "locales" && !/^(ja|en-US)\.pak$/.test(path.basename(f))) });
-fs.renameSync(path.join(to, "electron.exe"), path.join(to, "CLatch.exe"));
-fs.renameSync(path.join(to, "LICENSE"), path.join(to, "LICENSE.electron.txt"));
-fs.copyFileSync(path.join(root, "LICENSE"), path.join(to, "LICENSE.txt"));
-
-// エディタ。TypeScript は組み立てずみなので入れない。Linux 用の SDL3 (vendor) も要らない
-const app = path.join(to, "resources", "app");
-fs.mkdirSync(app, { recursive: true });
-for (const f of ["main.cjs", "preload.cjs", "runner.cjs", "pch.cjs", "exporter.cjs", "projects.cjs", "toolcheck.cjs", "LICENSE", "README.md", "README.en.md", "dist/compiler.cjs", "dist/renderer.js", "editor/app/index.html", "editor/app/style.css", "editor/app/paint.css", "editor/logo", "runtime", "examples"])
-  fs.cpSync(path.join(root, f), path.join(app, f), { recursive: true });
 const { devDependencies, scripts, ...pkg } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-fs.writeFileSync(path.join(app, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
-fs.writeFileSync(path.join(to, "はじめに.txt"), [
-  "CLatch (クラッチ) — ブロックで C++ を組むエディタ", "",
-  "1. この zip を全部展開して、CLatch.exe を開きます。",
-  "2. 作ったプログラムを動かすには、g++ と SDL3 が要ります。",
-  "   ないときは、エディタが入れ方を教えます (option →「g++ と SDL3 の確認…」でも見られます)。", "",
-  "「Windows によって PC が保護されました」と出たら、「詳細情報」→「実行」で開けます。",
-  "(個人で作ったアプリなので、発行元の証明が付いていないためです)", "",
-  "使い方: resources\\app\\README.md", "ライセンス: LICENSE.txt (CLatch)、LICENSE.electron.txt と LICENSES.chromium.html (中で使っている Electron)", "",
-].join("\r\n"), "utf8");
+const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), size = (f) => console.log(`${path.relative(root, f)} ${(fs.statSync(f).size / 1e6).toFixed(0)} MB`);
+
+// Electron とエディタを 1 つのフォルダに入れる。exe: Electron の本体の、元の名前と新しい名前
+function fill(from, name, [was, now], readme, more) {
+  const to = path.join(out, name);
+  fs.rmSync(to, { recursive: true, force: true });
+  // Electron の本体。画面の文字は日本語と英語だけ残す
+  fs.cpSync(from, to, { recursive: true, filter: (f) => !/default_app\.asar$/.test(f) && !(path.basename(path.dirname(f)) === "locales" && !/^(ja|en-US)\.pak$/.test(path.basename(f))) });
+  fs.renameSync(path.join(to, was), path.join(to, now));
+  fs.renameSync(path.join(to, "LICENSE"), path.join(to, "LICENSE.electron.txt"));
+  fs.copyFileSync(path.join(root, "LICENSE"), path.join(to, "LICENSE.txt"));
+  fs.writeFileSync(path.join(to, "README.txt"), readme.replaceAll("{{VERSION}}", pkg.version));
+  // エディタ。TypeScript は組み立てずみなので入れない
+  const app = path.join(to, "resources", "app");
+  for (const f of ["main.cjs", "preload.cjs", "runner.cjs", "pch.cjs", "exporter.cjs", "projects.cjs", "toolcheck.cjs", "LICENSE", "README.md", "README.en.md", "dist/compiler.cjs", "dist/renderer.js", "editor/app/index.html", "editor/app/style.css", "editor/app/paint.css", "editor/logo", "runtime", "examples", ...more])
+    fs.cpSync(path.join(root, f), path.join(app, f), { recursive: true });
+  fs.writeFileSync(path.join(app, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+  return to;
+}
+const text = (f) => fs.readFileSync(path.join(root, "pack", f), "utf8").replace(/\r\n/g, "\n");
 
 // exe のアイコンと、タスクマネージャーに出る名前を、CLatch のものに変える。Windows に元からある UpdateResource を、PowerShell から呼ぶ
 function dress(exe, icoFile, version) {
@@ -66,9 +65,65 @@ if(-not [W.R]::EndUpdateResource($h,$false)){throw 'end'}`;
   const r = spawnSync("powershell", ["-NoProfile", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { input: parts.map(([t, id, d]) => `${t} ${id} ${d.toString("base64")}`).join("\n"), env: { ...process.env, PACK_EXE: exe }, encoding: "utf8" });
   if (r.status !== 0) console.error(`アイコンは Electron のままです: ${r.stderr}`); // なくても動く
 }
-dress(path.join(to, "CLatch.exe"), path.join(root, "editor", "logo", "icon.ico"), pkg.version);
+function windows() {
+  const from = path.join(root, "node_modules", "electron", "dist"), name = "clatch-win-x64", zip = path.join(out, `${name}.zip`);
+  if (!fs.existsSync(path.join(from, "electron.exe"))) stop("先に npm install をしてください");
+  // メモ帳で開くので、改行を CRLF にして、文字の種類の印 (BOM) を付ける
+  const to = fill(from, name, ["electron.exe", "CLatch.exe"], "\ufeff" + text("windows.txt").replace(/\n/g, "\r\n"), []);
+  dress(path.join(to, "CLatch.exe"), path.join(root, "editor", "logo", "icon.ico"), pkg.version);
+  fs.rmSync(zip, { force: true });
+  if (spawnSync(tar, ["-a", "-c", "-f", zip, "-C", out, name], { stdio: "inherit" }).status !== 0) stop("zip を作れませんでした");
+  size(zip);
+}
 
-const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
-const packed = spawnSync(tar, ["-a", "-c", "-f", zip, "-C", out, name], { stdio: "inherit" });
-if (packed.status !== 0) { console.error("zip を作れませんでした"); process.exit(1); }
-console.log(`${path.relative(root, zip)} ${(fs.statSync(zip).size / 1e6).toFixed(0)} MB`);
+// Linux 用の Electron を取ってくる。版は node_modules のものと同じで、中身が electron に付いている照合用の値と合わなければ止まる
+async function linuxElectron() {
+  const base = path.join(root, "node_modules", "electron"), { version } = require(path.join(base, "package.json")), dir = path.join(out, "electron", `linux-x64-${version}`);
+  if (fs.existsSync(path.join(dir, "electron"))) return dir;
+  console.log(`Linux 用の Electron ${version} をダウンロードしています (約 120MB)...`);
+  const { downloadArtifact } = await import("@electron/get");
+  const zip = await downloadArtifact({ version, platform: "linux", arch: "x64", artifactName: "electron", checksums: require(path.join(base, "checksums.json")), cacheRoot: path.join(out, "electron", "cache") });
+  const work = `${dir}.part`; // 途中で止まったものを、次に使わないように
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.mkdirSync(work, { recursive: true });
+  if (spawnSync(tar, ["-x", "-f", zip, "-C", work], { stdio: "inherit" }).status !== 0) stop("Electron を展開できませんでした");
+  fs.renameSync(work, dir);
+  return dir;
+}
+
+// tar.gz を自分で書く。Windows の tar では「実行できるファイル」の印が付かず、Linux で展開しても起動できないため
+function tarGz(dir, file) {
+  const parts = [], now = Math.floor(Date.now() / 1000), oct = (n, w) => n.toString(8).padStart(w - 1, "0") + "\0";
+  const add = (name, mode, type, data) => {
+    const h = Buffer.alloc(512), whole = Buffer.from(name);
+    let cut = 0; // 100 バイトより長い名前は、/ の所で 2 つに分けて入れる
+    if (whole.length > 100) { cut = whole.indexOf(47, whole.length - 101); if (cut < 1 || cut > 155 || cut === whole.length - 1) stop(`名前が長すぎます: ${name}`); }
+    whole.copy(h, 0, cut ? cut + 1 : 0); if (cut) whole.copy(h, 345, 0, cut);
+    h.write(oct(mode, 8), 100); h.write(oct(0, 8), 108); h.write(oct(0, 8), 116); h.write(oct(data.length, 12), 124); h.write(oct(now, 12), 136);
+    h.write("        ", 148); h.write(type, 156); h.write("ustar\x0000", 257);
+    h.write(oct(h.reduce((a, b) => a + b, 0), 7) + " ", 148);
+    parts.push(h, data, Buffer.alloc(-data.length & 511));
+  };
+  const walk = (at, name) => {
+    add(`${name}/`, 0o755, "5", Buffer.alloc(0));
+    for (const e of fs.readdirSync(at, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(at, e.name);
+      if (e.isDirectory()) { walk(p, `${name}/${e.name}`); continue; }
+      const data = fs.readFileSync(p), runs = data.subarray(0, 4).equals(Buffer.from("\x7fELF", "latin1")) || data.subarray(0, 2).toString() === "#!";
+      add(`${name}/${e.name}`, runs ? 0o755 : 0o644, "0", data);
+    }
+  };
+  walk(dir, path.basename(dir));
+  parts.push(Buffer.alloc(1024));
+  fs.writeFileSync(file, zlib.gzipSync(Buffer.concat(parts), { level: 9 }));
+}
+
+async function linux() {
+  const name = "clatch-linux-x64", file = path.join(out, `${name}.tar.gz`);
+  const to = fill(await linuxElectron(), name, ["electron", "clatch-app"], text("linux.txt"), ["vendor/sdl3-linux-x64"]);
+  fs.writeFileSync(path.join(to, "clatch"), text("clatch.sh"));
+  tarGz(to, file);
+  size(file);
+}
+
+(async () => { if (only !== "linux") windows(); if (only !== "win") await linux(); })().catch((e) => stop(e.stack || String(e)));
