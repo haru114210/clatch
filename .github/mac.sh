@@ -1,6 +1,6 @@
 #!/bin/bash
 # テストを 3 つずつ同時に流し、結果を mac-log/ とお知らせ (annotation) に出す。使い方: bash .github/mac.sh 組の名前
-part=$1; log=$PWD/mac-log; mkdir -p "$log" "$HOME/gpp"
+part=$1; log=$PWD/mac-log/$part; mkdir -p "$log" "$HOME/gpp"
 brew=$(brew --prefix)
 # Mac の g++ は、中身が Apple の clang。clang の組のほかは、Homebrew の本物の g++ を先に見つかるようにする
 if [ "$part" != clang ]; then

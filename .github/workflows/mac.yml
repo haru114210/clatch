@@ -16,13 +16,11 @@ jobs:
       - run: uname -a
   test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        include: # 借りられるかを見るため、まず 2 台だけ
-          - { part: editor, os: macos-15 }
-          - { part: programs, os: macos-15-intel }
+        os: [macos-15, macos-15-intel] # 1 台でも借りられれば全部の結果が取れるように、5 組を 1 台で順番に流す
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,9 +30,9 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
       - run: npm ci
-      - run: bash .github/mac.sh ${{ matrix.part }}
+      - run: for p in editor blocks more programs clang; do bash .github/mac.sh $p; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: log-${{ matrix.part }}
+          name: log-${{ matrix.os }}
           path: mac-log
