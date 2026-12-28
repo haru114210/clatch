@@ -54,7 +54,7 @@ export const foldsBelow = (d: BlockDef): boolean => d.shape === "hat" && !d.mout
 // 作業場に置くコメント (付せん)。ブロックに付けたものの x, y は、ブロックの右上からの位置
 export interface Note { x: number; y: number; w: number; h: number; text: string; folded?: boolean }
 // ハットにつながっていないとき、グローバル変数になるブロック
-export const GLOBAL_DEFS = new Set(["decl", "decl_array", "decl_uninit", "decl_const", "decl_static", "decl_auto", "class_new", "unique_new", "shared_new", "cpp_comment"]);
+export const GLOBAL_DEFS = new Set(["decl", "decl_array", "decl_std_array", "decl_uninit", "decl_const", "decl_static", "decl_auto", "class_new", "unique_new", "shared_new", "cpp_comment"]);
 // 変数のブロック (とメモ) だけの塊。1つでもほかのブロックが混ざると、グローバル変数にはならない
 export const isGlobalScript = (blocks: Blk[]): boolean => blocks.length > 0 && blocks.every((b) => GLOBAL_DEFS.has(b.def));
 export interface Script {

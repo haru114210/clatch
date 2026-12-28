@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("api", {
   checkTools: () => ipcRenderer.invoke("tools:check"),
   warmBuild: (req) => ipcRenderer.invoke("run:warm", req),
   runBuild: (req) => ipcRenderer.invoke("run:build", req),
+  exportCode: (req) => ipcRenderer.invoke("export:code", req),
   exportGame: (req) => ipcRenderer.invoke("export:game", req),
   sendInput: (text) => ipcRenderer.invoke("run:input", text),
   runCommand: (c) => ipcRenderer.invoke("run:command", c),

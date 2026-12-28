@@ -1232,7 +1232,7 @@ export function parse(src: string): Program {
         prog.sounds.push({ id: r.id!, nm: label, path: ps.v, bid: bid(t) });
         break;
       }
-      case "stage": { // stage 幅 高さ ["名前"] [full]
+      case "stage": { // stage 幅 高さ ["名前"] [full] [fps 数]
         const size = (): number => {
           const n = next(), v = Number(n.v);
           if (n.t !== "int" || v < 1 || v > 8192) fail("画面の幅と高さは 1〜8192 の整数にしてください", n);
@@ -1241,6 +1241,11 @@ export function parse(src: string): Program {
         const w = size(), h = size();
         const title = peek().t === "str" ? next().v : undefined;
         prog.stage = { w, h, title, full: acceptId("full") };
+        if (acceptId("fps")) {
+          const n = next(), v = Number(n.v);
+          if (n.t !== "int" || v < 0 || v > 1000) fail("fps は 1〜1000 の整数にしてください (0 なら上限なし)", n);
+          prog.stage.fps = v;
+        }
         break;
       }
       case "on": {

@@ -195,6 +195,11 @@ export function splitDims(text: string): { name: string; dims: string[] } {
   const m = /^\s*([^[\]]*?)\s*((?:\[[^\]]*\]\s*)+)$/.exec(text);
   return m ? { name: m[1], dims: [...m[2].matchAll(/\[([^\]]*)\]/g)].map((x) => x[1].trim()) } : { name: text.trim(), dims: [] };
 }
+// std::array のブロックの型。型の欄に書いた const や static は、外に出す
+export function stdArrayText(type: string, size: string): string {
+  const pre = /^(?:(?:static|inline|volatile|constexpr|const|mutable)\s+)*/.exec(type)![0];
+  return `${pre}array<${type.slice(pre.length)}, ${size}>`;
+}
 // C の配列の型。first は最初の [ ] が空のときの大きさ (最初の値の個数)
 export function arrayType(elem: string, dims: string[], names: ReadonlyMap<string, string>, first?: number): string | null {
   let t = elem;

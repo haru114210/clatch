@@ -1267,6 +1267,65 @@ const codes = () => (els.codesText as El).value;
     const box = JSON.parse(store["blocklab.autosave"] ?? "{}");
     ok("codes: 直した C++ は、自動保存に入る", !JSON.parse(before || "{}").codes && box.codes?.cpp.startsWith("// HAND") && !box.codes.made.includes("HAND"), Object.keys(box).join());
   }
+  {
+    // fps の設定
+    const all = (e: any): any[] => [e, ...(e.children ?? []).flatMap(all)], pick = (t: string) => all(els.stageDlg).find((e) => e.textContent === t && !e.children?.length), draw = [blk("b1", "main"), blk("b2", "clear_all")];
+    const open = async (stage?: object) => { loadText = JSON.stringify({ version: 2, activeSpriteId: "stage", sprites: [sp("stage", "ステージ", [draw])], ...(stage ? { stage } : {}) }); els.btnLoad.dispatch("click"); await wait(); };
+    const made = async () => { els.btnDoCompile.dispatch("click"); await wait(); return /rt_set_fps\((\d+)/.exec(codes.value)?.[1] ?? "なし"; };
+    await open();
+    const plain = await made();
+    els.btnStage.dispatch("click"); pick("120 fps").dispatch("click");
+    const up = await made(), marked = pick("120 fps").className;
+    pick("上限なし").dispatch("click");
+    const free = await made();
+    pick("60 fps").dispatch("click");
+    const back = await made();
+    ok("fps: 画面の設定で選んだ fps が、C++ に入る。60 なら何も足さない", [plain, up, marked, free, back].join() === "なし,120,on,0,なし", [plain, up, marked, free, back].join());
+    const got = []; for (const f of [144, 0, 60, 99999, -5, "x", null]) { await open({ w: 640, h: 480, title: "", full: false, fps: f }); got.push(await made()); }
+    ok("fps: 保存した作品から読む。おかしな数は、ふつうの 60 にする", got.join() === "144,0,なし,1000,なし,なし,なし", got.join());
+    els.stageDlg.classList.add("hidden");
+  }
+  {
+    // スプライトが 2 つ以上なら、codes は、本物の C++ と同じように .hpp と .cpp に分かれる
+    const api = g.window.api, oldRun = api.runBuild, names = () => els.codesTabs.children.map((e: any) => e.textContent), tab = (t: string) => els.codesTabs.children.find((e: any) => e.textContent.replace(" ●", "") === t).dispatch("click");
+    const two = proj(sp("stage", "ステージ", [[blk("b1", "main"), blk("b2", "print", { value: "twice(4) + score" })]]), sp("p1", "Player", [[blk("b1", "decl", { type: "int", name: "score", value: "7" })], [blk("b2", "func_def", { ret: "int", name: "twice", params: "int x" }), blk("b3", "return", { value: "x * 2" })]]));
+    loadText = two; els.btnLoad.dispatch("click"); await wait();
+    els.btnDoCompile.dispatch("click"); await wait(); tabs[3].dispatch("click");
+    ok("ファイル分け: タブに main.cpp・Player.hpp・Player.cpp と .ir が並ぶ", names().join() === "main.cpp,Player.hpp,Player.cpp,ステージ.ir,Player.ir", names().join());
+    tab("Player.hpp");
+    ok("ファイル分け: .hpp には宣言だけ", codes.value.startsWith("#pragma once") && codes.value.includes("int twice(int x);") && codes.value.includes("extern int score;") && els.codesState.textContent.startsWith("ブロックから作った"), codes.value);
+    els.btnRun.dispatch("click"); await wait();
+    ok("ファイル分け: 直していなければ、今までどおり 1 つにまとめた C++ をビルドする", !lastBuild.files && lastBuild.cpp.includes("int main(") && lastBuild.cpp.includes("return (x * 2);"), String(lastBuild?.files));
+    runCb?.({ type: "exit", data: 0 }); await wait();
+    els.btnDoCompile.dispatch("click"); await wait();
+    ok("ファイル分け: コンパイルし直しても、見ていたファイルのまま", codes.value.startsWith("#pragma once"), codes.value.slice(0, 60));
+    tab("Player.cpp");
+    const row = codes.value.split("\n").findIndex((l: string) => l.includes("x * 2")) + 1;
+    codes.value = codes.value.replace("x * 2", "x * 5"); codes.dispatch("input");
+    ok("ファイル分け: 直したファイルに ● が付く", names().join() === "main.cpp,Player.hpp,Player.cpp ●,ステージ.ir,Player.ir" && els.codesState.textContent.startsWith("手で編集した"), names().join());
+    tab("main.cpp");
+    ok("ファイル分け: ほかのタブへ行っても、直したものは残る", codes.value.includes("int main(") && els.codesState.textContent.startsWith("手で編集した") && (tab("Player.cpp"), codes.value.includes("x * 5")), els.codesState.textContent);
+    api.runBuild = async (req: any) => { lastBuild = req; return { ok: false, log: `C:/t/files/Player.cpp:${row}:3: error: だめ\n` }; };
+    tab("main.cpp");
+    els.btnRun.dispatch("click"); await wait();
+    ok("ファイル分け: 直したら、全部のファイルを渡してビルドする", lastBuild.files?.map((f: any) => f.name).join() === "main.cpp,Player.hpp,Player.cpp" && lastBuild.files[2].text.includes("x * 5") && lastBuild.head.includes("int main("), JSON.stringify(lastBuild.files?.map((f: any) => f.name)));
+    ok("ファイル分け: エラーの行のファイルへ移動する", codes.value.includes("x * 5") && els.status.textContent.startsWith(`Player.cpp の ${row} 行目のエラー: だめ`), els.status.textContent);
+    runCb?.({ type: "stderr", data: `[エラー] 範囲外 (C++ ${300000 + row}行目)\n` }); await wait();
+    ok("ファイル分け: 動かしている間のエラーも、ファイルの名前と行で出る", els.conText.textContent.includes(`(Player.cpp ${row}行目)`), els.conText.textContent.slice(-200));
+    let sent: any; api.exportCode = async (r: any) => { sent = r; return { ok: true, dir: "D:/x" }; };
+    els.btnExportCpp.dispatch("click"); await wait();
+    ok("ファイル分け: 書き出しは、直したものを全部渡す", sent?.files.length === 3 && sent.files[2].text.includes("x * 5"), JSON.stringify(sent)?.slice(0, 200));
+    await new Promise((r) => setTimeout(r, 1200));
+    const box = JSON.parse(store["blocklab.autosave"] ?? "{}");
+    ok("ファイル分け: 直したものは、自動保存に入る", box.codes?.files?.length === 3 && box.codes.files[2].now.includes("x * 5") && !box.codes.files[2].text.includes("x * 5"), JSON.stringify(box.codes)?.slice(0, 200));
+    // 直していないとき: まとめた C++ のエラーの行を、分けたファイルの行に直して見せる
+    loadText = two; els.btnLoad.dispatch("click"); await wait();
+    ok("ファイル分け: 開き直すと、main.cpp だけに戻る", names()[0] === "main.cpp" && !names().includes("Player.cpp"), names().join());
+    const runText = async (req: any) => { lastBuild = req; const n = req.cpp.split("\n").findIndex((l: string) => l.includes("x * 2")) + 1; return { ok: false, log: `C:/t/prog.cpp:${n}:3: error: だめ\n` }; };
+    api.runBuild = runText; els.btnRun.dispatch("click"); await wait();
+    ok("ファイル分け: まとめた C++ のエラーも、分けたファイルの名前と行で出る", els.conText.textContent.includes(`Player.cpp:${row}:3: error: だめ`), els.conText.textContent.slice(-300));
+    api.runBuild = oldRun; delete api.exportCode;
+  }
   g.window.confirm = old;
 }
 console.log(`${total - failed}/${total} 件が期待どおり`);

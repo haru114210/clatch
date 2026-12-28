@@ -29,7 +29,7 @@ To start it from a terminal instead:
 ## What you can do
 
 - **Run:** press "▶ 実行" (F5). Stop with Shift+F5.
-- **Read the code:** the `codes` tab shows the C++ made from your blocks. Double-click a line to jump to its block. You can edit the code there too.
+- **Read the code:** the `codes` tab shows the C++ made from your blocks. Double-click a line to jump to its block. You can edit the code there too. With two or more sprites, the code is split into real C++ files: a `.hpp` and a `.cpp` for each sprite, plus `main.cpp`.
 - **Find mistakes:** errors are checked as you change blocks and shown on the block that needs fixing. Runtime errors, such as an index out of range, point to the block too.
 - **Watch variables:** current values are shown while the program runs. Pause with F8, step one block with F10 or one frame with F11, and set a breakpoint with F9.
 - **C++ features:** structs and classes, inheritance, templates, concepts, pointers, references, move semantics, lambdas, and the standard containers. You can also type C++ directly in a block.

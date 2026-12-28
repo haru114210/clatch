@@ -12,7 +12,7 @@ import type { Workspace } from "./edit.ts";
 import { isConceptName } from "../../src/concepts.ts";
 import { FUNC_DEFS, GLOBAL_DEFS, NS_FUNCS, OPERATOR_DEFS, TEMPLATE_CLASSES, TEMPLATE_FUNCS, TEMPLATE_METHODS, isGlobalScript, tparamText as tparamSource } from "./model.ts";
 import type { Blk, BlockDef, Part } from "./model.ts";
-import { IDENT, TYPE_TEMPLATES, arrayType, constValue, normalizeText, parseParams, resolveType, splitDims, splitTop } from "./typesyntax.ts";
+import { IDENT, TYPE_TEMPLATES, arrayType, constValue, normalizeText, parseParams, resolveType, splitDims, splitTop, stdArrayText } from "./typesyntax.ts";
 import type { ParamText } from "./typesyntax.ts";
 
 export interface Diag {
@@ -51,7 +51,7 @@ const COMPOUND: Record<string, string> = {
 // C++ の名前のうち、中では別の名前で持っているもの
 const FN_ALIAS: Record<string, string> = { __gcd: "gcd", stoi: "str_to_int", stod: "str_to_double", popcount: "bit_popcount", countl_zero: "bit_clz", countr_zero: "bit_ctz", rotl: "bit_rotl", rotr: "bit_rotr", isnan: "is_nan", isinf: "is_inf", isfinite: "is_finite", fabs: "abs", accumulate: "sum" };
 const CONST_ALIAS: Record<string, string> = { M_PI: "pi()", NULL: "nullptr" };
-export const FIELD_DEFS = new Set(["decl", "decl_uninit", "decl_const", "decl_static", "decl_array"]);
+export const FIELD_DEFS = new Set(["decl", "decl_uninit", "decl_const", "decl_static", "decl_array", "decl_std_array"]);
 export const METHOD_DEFS = new Set([...TEMPLATE_METHODS, "method_def", "method_const_def", "method_static_def", "virtual_method_def", "override_method_def", "pure_virtual_def", "virtual_const_def", "override_const_def", "pure_virtual_const_def", "ctor_def", "ctor_base_def", "ctor_init_def", "ctor_move_def", "ctor_auto_def", "dtor_def", "conv_def", "explicit_conv_def", "method_mods_def", "method_auto_def"]);
 const CTOR_DEFS = new Set(["ctor_def", "ctor_base_def", "ctor_init_def", "ctor_move_def", "ctor_auto_def", "ctor_tmpl_def", "dtor_def"]);
 // ( ) の後ろの const & noexcept override = default
@@ -1248,6 +1248,15 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
     }).map(({ p, id, def }) => { scope.declare(p.name, id); if (p.type.endsWith("...")) packIds.add(id); return `${p.const ? "const " : ""}${p.name}#${id}: ${p.type}${def}`; });
   }
 
+  // 変数のブロックの型。std::array のブロックは、型と大きさの欄を 1 つの型にする
+  const declType = (b: Blk) => (b.def === "decl_std_array" ? stdArrayText(litOf(b, "type"), litOf(b, "size")) : litOf(b, "type"));
+  const declTypeOk = (b: Blk, t: string, what: string, names: ReadonlyMap<string, string>): string | null => {
+    if (b.def !== "decl_std_array") return typeOk(b, t, what);
+    const type = resolveType(t, names), elem = litOf(b, "type").replace(/^(?:(?:static|inline|volatile|constexpr|const|mutable)\s+)*/, "");
+    if (!type && resolveType(stdArrayText(elem, litOf(b, "size")), names)) return typeOk(b, t, what); // 型と大きさは正しい: ここでは使えない static など
+    if (!type && (resolveType(elem, names) || typeOk(b, elem, `${what}の中身`))) err(b.id, `配列「${litOf(b, "name")}」の大きさは、決まった整数 (または const の定数) にしてください。あとから大きさを決めるなら vector<型> を使います`);
+    return type;
+  };
   // 変数を作るブロック。place: グローバル変数として出すときの修飾 (null ならローカル)
   function declare(b: Blk, ind: number, scope: Scope, place: string | null): void {
     const { name, dims } = splitDims(b.def === "decl_array" ? `${litOf(b, "name")}[${litOf(b, "size")}]` : litOf(b, "name"));
@@ -1269,10 +1278,10 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
         return done(`var ${name}#${b.id}: ${type}${a ? `(${a})` : ""}`);
       }
       default: {
-        let tt = litOf(b, "type").replace(/^(inline|volatile)\s+/, ""), k = kw;
+        let tt = declType(b).replace(/^(inline|volatile)\s+/, ""), k = kw;
         if (/^static\s/.test(tt) && place === null) { tt = tt.slice(6).trim(); k = "static"; }
         // 型の欄に「const int」と書いたら、const の変数にする
-        if (/^(const|constexpr)\s/.test(tt) && !resolveType(tt, structs) && resolveType(tt.replace(/^\w+/, ""), structs) && b.def === "decl") { tt = tt.replace(/^\w+/, "").trim(); k = `${place ?? ""}const`; }
+        if (/^(const|constexpr)\s/.test(tt) && !resolveType(tt, structs) && resolveType(tt.replace(/^\w+/, ""), structs) && (b.def === "decl" || b.def === "decl_std_array")) { tt = tt.replace(/^\w+/, "").trim(); k = `${place ?? ""}const`; }
         if (/\*\s*const$/.test(tt)) { tt = tt.replace(/\s*const$/, ""); k = `${place ?? ""}const`; } // int* const p (指す先を変えられないポインタ)
         // 「auto」「auto&」「const auto&」は、最初の値から型を決める
         if (/^(const\s+)?auto\b/.test(tt) && place === null && !dims.length) {
@@ -1282,7 +1291,7 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
           if (ref === "*" || !ref) return done(c ? `const ${name}#${b.id}: auto = ${v}` : `auto ${name}#${b.id} = ${v}`);
           if (ref === "&" || ref === "&&") return done(`var ${name}#${b.id}: ${ref === "&&" ? `rref<${c ? "const " : ""}` : c ? "cref<" : "ref<"}auto> = ${v}`);
         }
-        let type = typeOk(b, tt, "変数");
+        let type = declTypeOk(b, tt, "変数", new Map([...structs, ...scope.consts()]));
         if (type && dims.length) {
           type = arrayType(type, dims, new Map([...structs, ...scope.consts()]), arrayCount(litOf(b, "value")));
           if (!type) err(b.id, `配列「${name}」の大きさは、決まった整数 (または const の定数) にしてください。あとから大きさを決めるなら vector<型> を使います`);
@@ -1592,11 +1601,11 @@ export function convertWorkspace(source: Workspace, defs: Record<string, BlockDe
     function fieldLine(x: Blk, access: string, i: number): void {
       const { name: fname, dims } = splitDims(x.def === "decl_array" ? `${litOf(x, "name")}[${litOf(x, "size")}]` : litOf(x, "name"));
       if (!goodIdent(x, fname, "項目")) return;
-      let tt = litOf(x, "type"), cst = x.def === "decl_const" ? "const " : "";
+      let tt = declType(x), cst = x.def === "decl_const" ? "const " : "";
       const mut = /^mutable\s+/.exec(tt)?.[0]; // const のメソッドの中でも変えられる変数
       if (mut) { tt = tt.slice(mut.length); if (cst || x.def === "decl_static" || /^const\s|&$/.test(tt)) { err(x.id, `項目「${fname}」: mutable は、const・static・参照の変数には付けられません`); return; } }
       if (/^const\s/.test(tt) && !resolveType(tt, structs)) { tt = tt.slice(5).trim(); cst = "const "; }
-      let type = typeOk(x, tt, `項目「${fname}」`);
+      let type = declTypeOk(x, tt, `項目「${fname}」`, structs);
       if (type && dims.length) { type = arrayType(type, dims, structs, arrayCount(litOf(x, "value"))); if (!type) err(x.id, `配列「${fname}」の大きさは、決まった整数 (または const の定数) にしてください`); }
       if (!type) return;
       const near = new Scope(); // 最初の値の中で使えるもの: グローバル変数と、クラスの static の変数・関数

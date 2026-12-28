@@ -264,8 +264,8 @@ program("3D モデル: ファイルがない", ({ b, main }) => main(b("model3d"
 program("3D モデル: 形がない", ({ b, main }) => main(b("write_text_file", { path: '"empty.obj"', text: '"v 0 0 0\\n"' }), b("model3d", { file: '"empty.obj"' })), "", { err: "3D の形 (面) がありません" });
 program("3D モデル: こわれたファイル", ({ b, main }) => main(b("write_text_file", { path: '"bad.obj"', text: '"v 0 0 0\\nf 1 2 9\\n"' }), b("model3d", { file: '"bad.obj"' })), "", { err: "がこわれています" });
 program("3D: カメラの場所と見る所が同じ", ({ b, main }) => main(b("camera3d", { x: "1", y: "2", z: "3", lx: "1", ly: "2", lz: "3" })), "", { err: "カメラの場所と、見る所が同じです" });
-program("画面の大きさ・名前・全画面", ({ b, main, p }) => main(b("window_size"), p("stage_width * 1000 + stage_height"), b("window_size"), b("window_title"), b("fullscreen"), b("fullscreen", { on: "false" })),
-  "window_size 800 600\n800600\nwindow_title ぼくのゲーム\nfullscreen on\nfullscreen off");
+program("画面の大きさ・名前・全画面", ({ b, main, p }) => main(b("window_size"), p("stage_width * 1000 + stage_height"), b("window_size"), b("window_title"), b("fullscreen"), b("fullscreen", { on: "false" }), b("set_fps"), b("set_fps", { fps: "0" })),
+  "window_size 800 600\n800600\nwindow_title ぼくのゲーム\nfullscreen on\nfullscreen off\nfps 120\nfps 0");
 
 const errorOf = (name: string, build: (h: ReturnType<typeof helpers>) => void, want: string) => {
   if (only && !name.includes(only)) return;
@@ -306,6 +306,15 @@ program("イテレータとアルゴリズム", ({ b, main, p }) => main(
   b("decl", { type: "map<string, int>", name: "m", value: '{{"x", 1}, {"y", 2}}' }), b("decl_auto", { name: "it", value: b("dict_find", { dict: "m", key: '"y"' }) }), p("it->second"),
   b("for_each", { name: "auto& [k, v]", list: "m" }, [b("add_to", { target: "v", value: "10" })]), p("m"),
 ), "3\n1\n2\n2\n[3, 2, 1]\n3\n2\n1\n0\n[6, 4, 2]\n[12, 8, 4]\n24\n12\n4\n8\n1\n[4, 8, 12]\n[12, 8, 4]\n6\n12\n2\n{x: 11, y: 12}");
+program("std::array のブロック", ({ b, top, main, p }) => {
+  const A = (a: object = {}) => b("decl_std_array", a as any);
+  top(b("decl_const", { name: "N", value: "4" })); top(A({ name: "g", size: "N", value: "" }));
+  top(b("struct_def", { name: "S" }, [A({ name: "m", type: "double", size: "2", value: "{0.5, 1.5}" }), A({ name: "c", type: "const int", size: "2", value: "{7, 8}" })]));
+  main(A(), p("a[2]"), p("a.size()"), p("a"), A({ name: "z", value: "a" }), b("set", { target: "z[0]", value: "9" }), p("z[0] + a[0]"), b("set", { target: "a", value: "z" }), p("a[0]"),
+    A({ name: "e", type: "string", size: "2", value: "" }), p("e[1].size()"), b("set", { target: "g[3]", value: "6" }), p("g"),
+    A({ name: "t", type: "array<int, 3>", size: "2", value: "{{{1, 2, 3}, {4, 5, 6}}}" }), p("t[1][2]"), b("decl_const", { name: "M", value: "2" }), A({ name: "k", type: "const int", size: "M", value: "{3, 4}" }), p("k[1]"), A({ name: "w", type: "array<int, M>", size: "M * 2", value: "" }), p("w.size()"),
+    b("decl_uninit", { name: "s", type: "S" }), p("s.m[1]"), p("s.c[0]"));
+}, "3\n3\n[1, 2, 3]\n10\n9\n0\n[0, 0, 0, 6]\n6\n4\n4\n1.5\n7");
 program("配列・catch・{ }", ({ b, main, p }) => main(
   b("decl_array"), p("a[2]"), p("size(a)"), b("decl", { name: "g[2][2]", value: "{{1, 2}, {3, 4}}" }), p("g[1][0]"), b("decl", { type: "char", name: "s[]", value: '"hi"' }), p("s"),
   b("decl", { type: "int*", name: "h", value: "new int[3]" }), b("set", { target: "h[1]", value: "5" }), p("h[0] + h[1]"), b("delete_arr", { ptr: "h" }),
@@ -407,6 +416,11 @@ errorOf("ラムダの中で待つ", ({ b, main }) => main(b("lambda_def", { ret:
 errorOf("break 忘れ", ({ b, main, p }) => main(b("switch", {}, [b("case", {}, [p("1")]), b("default")])), "break で終わっていない");
 errorOf("queue の範囲 for", ({ b, main }) => main(b("decl", { name: "d", type: "queue<int>", value: "" }), b("for_each", { list: "d" })), "while で empty()");
 errorOf("配列の大きさが決まらない", ({ b, main }) => main(b("decl", { name: "n" }), b("decl", { name: "a[n]", value: "" })), "決まった整数");
+errorOf("std::array の大きさ", ({ b, main }) => main(b("decl", { name: "n" }), b("decl_std_array", { size: "n", value: "" })), "決まった整数");
+errorOf("std::array の項目に static", ({ b, main, top }) => { top(b("struct_def", { name: "S" }, [b("decl_std_array", { type: "static int" })])); main(); }, "型「static array<int, 3>」");
+errorOf("std::array の中身の型", ({ b, main }) => main(b("decl_std_array", { type: "itn" })), "中身の型「itn」");
+errorOf("std::array の const に代入", ({ b, main }) => main(b("decl_std_array", { type: "const int" }), b("set", { target: "a[0]", value: "1" })), "const");
+errorOf("std::array に多すぎる値", ({ b, main }) => main(b("decl_std_array", { size: "2" })), "入りません");
 errorOf("C の配列の代入", ({ b, main }) => main(b("decl_array"), b("decl_array", { name: "b" }), b("set", { target: "a", value: "b" })), "まとめて代入できません");
 errorOf("template の < > 忘れ", ({ b, main, top }) => { top(b("template_class")); main(b("class_new", { cls: "Box", name: "x" })); }, "< > を付けて");
 errorOf("どちらの親か", ({ b, main, p, top }) => { for (const n of ["A", "B"]) top(b("struct_def", { name: n }, [b("decl")])); top(b("struct_extends", { name: "C", base: "A, B" })); main(b("decl_uninit", { name: "c", type: "C" }), p("c.x")); }, "両方にある");

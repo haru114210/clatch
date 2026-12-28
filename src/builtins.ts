@@ -74,6 +74,7 @@ export const BUILTINS: Record<string, Builtin> = {
   window_size: { params: [I, I], cpp: "rt_window_size", stage: true }, // 幅 高さ (変わったときは、かいたものが消える)
   window_title: { params: [S], cpp: "rt_window_title", stage: true },
   fullscreen: { params: [B], cpp: "rt_fullscreen", stage: true },
+  set_fps: { params: [I], cpp: "rt_set_fps", stage: true }, // 1 秒のフレーム数。0 なら上限なし
   // ---- 数学 (三角関数はラジアン。nan/inf になる入力はエラー停止) ----
   sin: { params: [D], ret: D, cpp: "std::sin" },
   cos: { params: [D], ret: D, cpp: "std::cos" },

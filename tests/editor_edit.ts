@@ -308,6 +308,17 @@ const sizeOf = (ws: Workspace, stack: Blk[]) => {
   ok("concept: 中に並べる形と行き来できる", n !== undefined && !c.bodies?.body0 && !!back?.includes("削除"), String(back));
 }
 {
+  // std::array のブロック: 変数パネル・候補・型を書いた変数との行き来
+  const ws = newWorkspace(), a = createBlock(ws, DEFS, "decl_std_array"), v = (k: string) => (a.args[k] as any)?.lit;
+  ws.scripts.push({ id: "s1", x: 0, y: 0, blocks: [a] });
+  const d = collectDecls(ws)[0], syms = JSON.stringify(collectSymbols([ws]));
+  ok("std::array: 変数パネルと候補に、大きさまで出る", d.name === "a" && d.type === "array<int, 3>" && syms.includes("array<int, 3>"), JSON.stringify(d));
+  convertToSimilar(a, "decl");
+  ok("std::array → ふつうの変数: 型の欄に大きさが入る", v("type") === "array<int, 3>" && v("value") === "{1, 2, 3}" && !a.args.size, JSON.stringify(a.args));
+  convertToSimilar(a, "decl_std_array");
+  ok("ふつうの変数 → std::array: 型と大きさに分かれる", v("type") === "int" && v("size") === "3" && v("name") === "a", JSON.stringify(a.args));
+}
+{
   // 類似ブロックへの変換は、全部の組み合わせで、欄がそろったブロックになる
   const bad: string[] = [];
   for (const id of Object.keys(DEFS)) {

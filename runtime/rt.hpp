@@ -3,7 +3,9 @@
 // C++20 を使う。言語の演算子は生成コード上で標準C++の演算子を使う。
 #pragma once
 #if defined(RT_FAST_NEW) && !defined(RT_PARTS_READY)
+#if !defined(RT_FILE_NO) || RT_FILE_NO == 1 // 分かれた C++ をつなぐときは、1 つ目 (main.cpp) にだけ入れる
 #include "rt_alloc.hpp"
+#endif
 #endif
 #include <algorithm>
 #include <atomic>
@@ -103,7 +105,9 @@ inline void (*rt_fail_hook)(const char*) = nullptr; // エラーで止まる直�
   std::exit(1);
 }
 #if RT_FAST_NEW == 2 && !defined(RT_PARTS_READY)
+#if !defined(RT_FILE_NO) || RT_FILE_NO == 1
 void rt_al_twice() { rt_in_parallel = false; rt_fail("同じものを 2 回 delete しています", ""); }
+#endif
 #endif
 [[noreturn]] RT_PART void rt_fail_index(rt_int i, std::size_t n, const char* bid) {
   char buf[128];

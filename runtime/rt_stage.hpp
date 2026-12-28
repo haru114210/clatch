@@ -101,7 +101,7 @@ RT_PART void rt_costumes_load(std::initializer_list<rt_costume_def> defs) {
 //   - clear_all の遅延実行で上書きされる描画・複数回の clear を完全スキップ
 //   - put_pixels は CPU でのプリマルチプライド変換を廃止し、生 RGBA8888 を
 //     SDL_UpdateTexture でそのままゼロ変換・高速転送 (互換外し)
-//   - CLATCH_TURBO=1 で 60fps 上限を解除可能
+//   - 1 秒のフレーム数は、ふつう 60 (rt_set_fps で変える)。CLATCH_TURBO=1 で上限を解除可能
 // =====================================================================
 #include <SDL3/SDL.h>
 
@@ -162,7 +162,8 @@ struct rt_sdl_t {
   int pxW = 0, pxH = 0;
   SDL_BlendMode penBlend = SDL_BLENDMODE_NONE;
   std::uint64_t next = 0;         // 次のフレームの開始時刻 (ns)
-  bool uncapped = false;          // CLATCH_TURBO=1 のとき 60fps 待ちをスキップ
+  std::uint64_t step = 1000000000ull / 60; // 1 フレームの長さ (ns)。0 なら待たない
+  bool uncapped = false;          // CLATCH_TURBO=1 のとき、いつも待たない
   bool keyDown[SDL_SCANCODE_COUNT] = {}, keyUp[SDL_SCANCODE_COUNT] = {}; // このフレームで押した・はなしたキー
   bool btnDown[8] = {}, btnUp[8] = {};
   double wheel = 0;
@@ -495,12 +496,13 @@ RT_PART void rt_backend_show() {
   }
   SDL_RenderPresent(g.ren);
 }
-// 画面へ出し、通常は 60fps になるよう待つ (CLATCH_TURBO=1 で上限解除)
+RT_PART void rt_backend_fps(int fps) { rt_g().step = fps > 0 ? 1000000000ull / static_cast<std::uint64_t>(fps) : 0; }
+// 画面へ出し、決めた速さ (ふつうは 1 秒 60 回) になるよう待つ (CLATCH_TURBO=1 で上限解除)
 RT_PART void rt_backend_present() {
   rt_backend_show();
   auto& g = rt_g();
-  if (g.uncapped) return;
-  g.next += 1000000000ull / 60;
+  if (g.uncapped || !g.step) return;
+  g.next += g.step;
   const std::uint64_t now = SDL_GetTicksNS();
   if (g.next > now) SDL_DelayPrecise(g.next - now);
   else if (now - g.next > 100000000ull) g.next = now; // 大きく遅れたら追いつこうとしない
@@ -956,6 +958,7 @@ RT_PART void rt_backend_costume_loaded(rt_costume_t& c) {
 RT_PART void rt_backend_init(int, int) {}
 RT_PART void rt_backend_resize(int w, int h) { rt_out("window_size " + std::to_string(w) + " " + std::to_string(h)); }
 RT_PART void rt_backend_title(const std::string& s) { rt_out("window_title " + s); }
+RT_PART void rt_backend_fps(int fps) { rt_out("fps " + std::to_string(fps)); }
 RT_PART void rt_backend_fullscreen(bool on) { rt_out(on ? "fullscreen on" : "fullscreen off"); }
 RT_PART void rt_backend_flush() {
   auto& s = rt_st();
@@ -1221,6 +1224,10 @@ RT_PART void rt_window_size(rt_int w, rt_int h, const char* bid) {
 }
 RT_PART void rt_window_title(const rt_str& t, const char*) { rt_backend_title(rt_utf8(t)); }
 RT_PART void rt_fullscreen(bool on, const char*) { rt_backend_fullscreen(on); }
+RT_PART void rt_set_fps(rt_int fps, const char* bid) { // 0: 上限なし
+  if (fps < 0 || fps > 1000) rt_fail("fps は 1〜1000 にしてください (0 なら上限なし)", bid);
+  rt_backend_fps(static_cast<int>(fps));
+}
 // ---- 押した瞬間・はなした瞬間・ホイール ----
 RT_PART bool rt_key_edge(const rt_str& key, bool down, const char* bid) {
   const int r = rt_backend_key_edge(rt_key_name(key), down);

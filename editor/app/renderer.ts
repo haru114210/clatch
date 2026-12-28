@@ -33,6 +33,8 @@ import type { SoundItem } from "./sounds.ts";
 import { toSvg } from "../core/svg.ts";
 import { highlightLines } from "../core/highlight.ts";
 import { errorLines } from "../core/textedit.ts";
+import { placesOf, splitCpp } from "../../src/split.ts";
+import type { CodeFile } from "../../src/split.ts";
 import { createCodeTools } from "./codes.ts";
 import { createNotes } from "./notes.ts";
 import { noteOf } from "../core/notes.ts";
@@ -61,9 +63,10 @@ declare global {
       openProject?(path: string): Promise<{ ok: boolean; text?: string; path?: string; name?: string }>; // サンプルを開いたときは path がない (上書きしないように)
       compileIr(ir: string, more?: boolean): Promise<{ ok: boolean; cpp?: string; watch?: string; fast?: string; usesStage?: boolean; internal?: string; names?: Names; diags?: { line: number | null; msg: string; sev: "error" | "warning" }[] }>;
       checkTools?(): Promise<ToolState>;
-      exportGame?(req: { cpp: string; fast?: string; name: string; as: ExportAs; gpuGl?: boolean; projectDir?: string; assets?: { path: string; dataUrl: string }[] }): Promise<{ ok: boolean; files?: string[]; log: string; cancelled?: boolean; missing?: "gpp" | "sdl"; dir?: string }>;
+      exportCode?(req: { name: string; files: SrcFile[]; assets?: { path: string; dataUrl: string }[] }): Promise<{ ok: boolean; dir?: string }>;
+      exportGame?(req: { cpp: string; files?: SrcFile[]; fast?: string; name: string; as: ExportAs; gpuGl?: boolean; projectDir?: string; assets?: { path: string; dataUrl: string }[] }): Promise<{ ok: boolean; files?: string[]; log: string; cancelled?: boolean; missing?: "gpp" | "sdl"; dir?: string }>;
       warmBuild?(req: { cpp: string; watch: boolean; opt: string; gpuGl?: boolean }): Promise<void>; // 「実行」の前に、ビルドを速くする部品を作っておく
-      runBuild(req: { cpp: string; watch?: string; fast?: string; step?: boolean; marks?: string; opt: string; projectDir?: string; turbo?: boolean; gpuGl?: boolean; assets?: { path: string; dataUrl: string }[] }): Promise<{ ok: boolean; watch?: boolean; log: string; cancelled?: boolean; missing?: "gpp" | "sdl" }>;
+      runBuild(req: { cpp: string; files?: SrcFile[]; head?: string; watch?: string; fast?: string; step?: boolean; marks?: string; opt: string; projectDir?: string; turbo?: boolean; gpuGl?: boolean; assets?: { path: string; dataUrl: string }[] }): Promise<{ ok: boolean; watch?: boolean; log: string; cancelled?: boolean; missing?: "gpp" | "sdl" }>;
       runCommand?(c: string): Promise<boolean>; // 止めて値を見るとき: p 止める / c 続ける / s 1 ブロック / f 1 フレーム / b12,15 と改行で、印の行
       bringFront?(): Promise<void>;
       stopRun(): Promise<void>;
@@ -129,7 +132,12 @@ const errKey = (id: string, sprite = activeSpriteId) => `${sprite}:${id}`;
 const shownErrors = () => new Map([...errors].filter(([k]) => k.startsWith(`${activeSpriteId}:`)).map(([k, v]) => [k.slice(activeSpriteId.length + 1), v]));
 let projectDir: string | undefined;
 let projectPath: string | undefined; // 開いている (最後に保存した) ファイル
-let codesGenerated = ""; // 最後にブロックから生成したC++ (編集されたかどうかの判定用)
+let codesGenerated = ""; // 最後にブロックから生成した C++。1 つにまとまったもの (「実行」では、これをビルドする)
+interface SrcFile { name: string; text: string }
+interface OpenFile extends CodeFile { now: string } // text: ブロックから作った中身  now: 今の中身 (手で直したもの)
+const blankFiles = (cpp = "", now = cpp): OpenFile[] => [{ name: "main.cpp", text: cpp, from: cpp.split("\n").map((_, i) => i + 1), now }];
+let codeFiles = blankFiles(); // codes のタブに出す C++。スプライトが 2 つ以上なら、.hpp と .cpp に分かれている
+let codePlaces = new Map<number, { file: string; line: number }>(); // まとまった C++ の行 → 分かれたファイルの場所
 let lastConv: Converted | null = null; // 最後の変換の結果 (実行時エラーの行をブロックに結ぶ)
 let zoom = 1;
 let panX = 0;
@@ -1206,16 +1214,18 @@ async function showInCpp(id: string) {
   if ((!lastConv || compiledSnap !== projectSnap()) && !(await doCompile())) return;
   const key = [...mergedIdToOrig].find(([, v]) => v.blockId === id && v.spriteId === activeSpriteId)?.[0] ?? id;
   const rows = new Set(lastConv!.lineMap.flatMap((b, i) => (b === key ? [i + 1] : [])));
-  const lines = codesGenerated.split("\n");
-  const at = lines.map((l, i) => (rows.has(Number(/\/\/ L(\d+)/.exec(l)?.[1])) ? i : -1)).filter((i) => i >= 0);
-  if (!at.length) { setStatus("このブロックは、C++ の行にはなっていません (値のブロックなら、外側のブロックで試してください)"); return; }
+  keepCodes();
+  const hit = [...codeFiles].sort((a, b) => Number(b.name.endsWith(".cpp")) - Number(a.name.endsWith(".cpp"))).flatMap((f) => { const line = f.now.split("\n").findIndex((l) => rows.has(Number(/\/\/ L(\d+)/.exec(l)?.[1]))) + 1; return line ? [{ file: f.name, line }] : []; }); // 宣言 (.hpp) より、中身 (.cpp) を先に
+  if (!hit.length) { setStatus("このブロックは、C++ の行にはなっていません (値のブロックなら、外側のブロックで試してください)"); return; }
   openTab("codes");
-  const ta = codesEl() as unknown as HTMLTextAreaElement;
-  const start = lines.slice(0, at[0]).join("\n").length + (at[0] ? 1 : 0);
+  const place = hit[0];
+  if (activeCodeTab !== place.file) selectCodeTab(place.file);
+  const ta = codesEl() as unknown as HTMLTextAreaElement, rows2 = ta.value.split("\n"), n = place.line - 1;
+  const start = rows2.slice(0, n).join("\n").length + (n ? 1 : 0);
   ta.focus();
-  ta.setSelectionRange?.(start, start + lines[at[0]].length);
-  ta.scrollTop = Math.max(0, at[0] * (ta.scrollHeight / lines.length) - ta.clientHeight / 2);
-  setStatus(`${at[0] + 1} 行目です`);
+  ta.setSelectionRange?.(start, start + (rows2[n] ?? "").length);
+  ta.scrollTop = Math.max(0, n * (ta.scrollHeight / rows2.length) - ta.clientHeight / 2);
+  setStatus(`${codeFiles.length > 1 ? `${place.file} の ` : ""}${place.line} 行目です`);
 }
 
 // ---- ブロックを画像にする (人に見せる・貼る) ----
@@ -1682,14 +1692,19 @@ $("conText").addEventListener("click", (e) => {
   const at = document.caretRangeFromPoint?.(e.clientX, e.clientY)?.startOffset, all = $("conText").textContent ?? "";
   if (at === undefined) return;
   const line = all.slice(all.lastIndexOf("\n", at - 1) + 1, (all.indexOf("\n", at) + 1 || all.length + 1) - 1);
-  const m = /prog\.cpp:(\d+)/.exec(line);
-  if (m) gotoCode(Number(m[1]));
+  const m = /([^\\/:\s]+\.[ch]pp):(\d+)/.exec(line), file = m && (m[1] === "prog.cpp" ? "main.cpp" : m[1]);
+  if (m && codeFiles.some((f) => f.name === file)) gotoCode(file!, Number(m[2]));
 });
-function gotoCode(line: number) {
+function gotoCode(file: string, line: number) {
   openTab("codes");
-  if (activeCodeTab !== "main.cpp") selectCodeTab("main.cpp");
+  if (activeCodeTab !== file) selectCodeTab(file);
   codeTools.goto(line);
 }
+// まとまった C++ の行を、codes に出ているファイルの場所にする
+const placeOf = (row: number) => (codeFiles.length > 1 ? codePlaces.get(row) : { file: "main.cpp", line: row });
+const inFiles = (text: string): string => (codeFiles.length < 2 ? text
+  : text.replace(/prog\.cpp:(\d+)/g, (m, n: string) => { const p = placeOf(Number(n)); return p ? `${p.file}:${p.line}` : m; })
+    .replace(/\(C\+\+ (\d+)行目\)/g, (m, n: string) => { const no = Number(n), p = no > 100000 ? { file: codeFiles[Math.floor(no / 100000) - 1]?.name, line: no % 100000 } : placeOf(no); return p?.file ? `(${p.file} ${p.line}行目)` : m; }));
 $("conClose").addEventListener("click", () => $("console").classList.add("hidden"));
 
 function describeBlock(id: string): string {
@@ -1729,7 +1744,7 @@ function cppLineToIr(line: number, lines = codesGenerated.split(/\r?\n/)): numbe
 }
 function cppErrorBlock(logText: string): { id: string; msg: string } | undefined {
   if (!lastConv || codesEdited()) return undefined;
-  const cppLines = codesEl().value.split(/\r?\n/);
+  const cppLines = codesGenerated.split(/\r?\n/);
   for (const diagnostic of logText.split(/\r?\n/)) {
     const match = /:(\d+)(?::\d+)?:\s*(?:fatal\s+)?error:\s*(.*)/i.exec(diagnostic);
     if (!match) continue;
@@ -1765,22 +1780,26 @@ function putCodes(text: string, readOnly = false, undo = false) {
   }
   ta.readOnly = readOnly;
 }
-let mainCppText = "";
 let mergedIdToOrig = new Map<string, { spriteId: string; blockId: string }>();
-const currentCpp = () => (activeCodeTab === "main.cpp" ? codesEl().value : mainCppText);
-const codesEdited = () => currentCpp() !== codesGenerated && currentCpp().trim() !== "";
+const openFile = () => codeFiles.find((f) => f.name === activeCodeTab); // 今見ている C++ (.ir のタブなら undefined)
+const keepCodes = () => { const f = openFile(); if (f) f.now = codesEl().value; };
+const codesEdited = () => { keepCodes(); return codeFiles.some((f) => f.now !== f.text) && codeFiles.some((f) => f.now.trim() !== ""); };
+// 動かす C++。分かれているものを手で直したときは、使っている機能を調べるために、つなげた文字にする (ビルドは srcFiles でする)
+const currentCpp = () => (codeFiles.length > 1 && !codesEdited() ? codesGenerated : (keepCodes(), codeFiles.map((f) => f.now).join("\n")));
+const srcFiles = (): SrcFile[] | undefined => (codeFiles.length > 1 && codesEdited() ? codeFiles.map((f) => ({ name: f.name, text: f.now })) : undefined);
 const currentOpt = () => (($("optSel") as unknown as { value: string }).value || "O0");
 // ブロックと画像の今の状態。最後にコンパイルしたときと違えば、「▶ 実行」で作り直す
 let compiledSnap = "";
 const projectSnap = () => { syncActiveSpriteWs(); return JSON.stringify([stageSet, sprites.map((s) => [s.name, s.ws.scripts.map((x) => x.blocks), s.costumes.map((c) => [c.name, c.hits]), s.sounds.map((x) => [x.id, x.name, x.edits])])], (k, v) => (k === "folded" || k === "mark" || k === "note" ? undefined : v)); }; // 折りたたみ・印・コメントは、C++ には関係しない
 function setCodesState() {
-  if (activeCodeTab !== "main.cpp") {
-    $("codesState").textContent = `${activeCodeTab} (プレビュー専用・編集は main.cpp か blocks で行ってください)`;
+  if (!openFile()) {
+    $("codesState").textContent = `${activeCodeTab} (プレビュー専用・編集は C++ のタブか blocks で行ってください)`;
     return;
   }
-  mainCppText = codesEl().value;
+  keepCodes();
   updateCodeLines();
-  $("codesState").textContent = !mainCppText.trim()
+  markCodeTabs();
+  $("codesState").textContent = !codeFiles.some((f) => f.now.trim())
     ? "まだ C++ を作っていません (「▶ 実行」か「コンパイル」を押すと、ここに出ます)"
     : codesEdited() ? "手で編集したコード (「▶ 実行」で、このコードを実行します。ブロックに戻すには「コンパイル」)" : "ブロックから作ったコード (行をダブルクリックすると、元のブロックへ移動します)";
 }
@@ -1793,9 +1812,10 @@ $("codesText").addEventListener("input", () => { codeTools.setErrors(new Map());
 
 // 行をダブルクリックすると、元のブロックへ
 $("codesText").addEventListener("dblclick", () => {
-  if (activeCodeTab !== "main.cpp" || !lastConv || codesEdited()) return;
+  const file = openFile();
+  if (!file || !lastConv || codesEdited()) return;
   const ta = codesEl() as unknown as HTMLTextAreaElement;
-  const row = cppLineToIr(ta.value.slice(0, ta.selectionStart).split("\n").length);
+  const at = file.from[ta.value.slice(0, ta.selectionStart).split("\n").length - 1], row = at ? cppLineToIr(at) : undefined;
   const id = row ? lastConv.lineMap[row - 1] : undefined;
   if (id) focusBlock(id, describeBlock(id));
 });
@@ -1825,7 +1845,7 @@ function updateCodeLines() {
   const count = Math.max(1, ta.value.split("\n").length);
   if (count !== shownLines) { shownLines = count; ln.textContent = Array.from({ length: count }, (_, i) => String(i + 1)).join("\n"); }
   // 入力欄の文字は透明で、後ろに重ねた色付きの文字が見えている
-  colorLines(highlightLines(ta.value, activeCodeTab === "main.cpp" ? "cpp" : "ir"));
+  colorLines(highlightLines(ta.value, openFile() ? "cpp" : "ir"));
   codeTools.refresh();
   scrollCodes();
 }
@@ -1846,7 +1866,8 @@ interface SpriteItem { id: string; name: string; ws: Workspace; costumes: Costum
 let sprites: SpriteItem[] = [{ id: "stage", name: "ステージ", ws, costumes: [], sounds: [] }];
 let activeSpriteId = "stage";
 let activeCodeTab = "main.cpp";
-let codeErrors = new Map<number, string>(); // 最後のビルドでエラーになった行
+let codeErrors = new Map<string, Map<number, string>>(); // 最後のビルドでエラーになった行 (ファイルごと)
+const errorsHere = () => codeErrors.get(activeCodeTab) ?? new Map<number, string>();
 let spriteFiles = new Map<string, string>(); // "ステージ.ir" -> converted text
 
 const histories = new Map<string, { history: string[]; future: string[] }>();
@@ -2239,19 +2260,21 @@ const withAssets = (ir: string) => withStage(ir
   + (usesSound(ir) ? soundList().map((s, i) => `sound _#snd${i} name ${JSON.stringify(s.name)} "s${i}.wav"\n`).join("") : ""));
 
 // ---- ゲームの画面 (大きさ・名前・全画面)。プロジェクトごとに保存する ----
-interface StageSetting { w: number; h: number; title: string; full: boolean; gpu?: true; fast?: true } // gpu: この作品の GPU for は、設定がオフでも GPU で計算する / fast: 速さが「確認用」でも「速い」で動かす
+interface StageSetting { w: number; h: number; title: string; full: boolean; gpu?: true; fast?: true; fps?: number } // fps: 1 秒のフレーム数 (なければ 60、0 なら上限なし) / gpu: この作品の GPU for は、設定がオフでも GPU で計算する / fast: 速さが「確認用」でも「速い」で動かす
 const defaultStage = (): StageSetting => ({ w: 640, h: 480, title: "", full: false });
 let stageSet = defaultStage();
+const FPS_LIST = [30, 60, 120, 144, 240, 0];
+const readFps = (v: unknown): number | undefined => { const n = Math.round(Number(v)); return typeof v !== "number" && typeof v !== "string" || v === "" || !Number.isFinite(n) || n < 0 || n === 60 ? undefined : Math.min(1000, n); };
 const STAGE_SIZES: [number, number][] = [[640, 480], [800, 600], [960, 540], [1280, 720], [480, 720]];
 const stageSize = (v: unknown, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 1 ? Math.min(8192, n) : d; };
 function readStage(raw: any): StageSetting {
   const d = defaultStage();
-  return raw && typeof raw === "object" ? { w: stageSize(raw.w, d.w), h: stageSize(raw.h, d.h), title: typeof raw.title === "string" ? raw.title : "", full: raw.full === true, ...(raw.gpu === true ? { gpu: true as const } : {}), ...(raw.fast === true ? { fast: true as const } : {}) } : d;
+  return raw && typeof raw === "object" ? { w: stageSize(raw.w, d.w), h: stageSize(raw.h, d.h), title: typeof raw.title === "string" ? raw.title : "", full: raw.full === true, ...(raw.gpu === true ? { gpu: true as const } : {}), ...(raw.fast === true ? { fast: true as const } : {}), ...(readFps(raw.fps) === undefined ? {} : { fps: readFps(raw.fps) }) } : d;
 }
 function withStage(ir: string): string {
-  const { w, h, title, full } = stageSet, name = title.replace(/[\u0000-\u001f]/g, " ").trim();
+  const { w, h, title, full, fps } = stageSet, name = title.replace(/[\u0000-\u001f]/g, " ").trim();
   if (JSON.stringify({ ...stageSet, gpu: undefined, fast: undefined }) === JSON.stringify(defaultStage())) return ir;
-  return `${ir}${ir && !ir.endsWith("\n") ? "\n" : ""}stage ${w} ${h}${name ? ` ${JSON.stringify(name)}` : ""}${full ? " full" : ""}\n`;
+  return `${ir}${ir && !ir.endsWith("\n") ? "\n" : ""}stage ${w} ${h}${name ? ` ${JSON.stringify(name)}` : ""}${full ? " full" : ""}${fps === undefined ? "" : ` fps ${fps}`}\n`;
 }
 const useGpu = () => editorSettings.gpuGl || !!stageSet.gpu;
 // 「実行」の速さ。計算の多い作品は、確認用だと始まらないほど遅いので、作品の側で「速い」を選べる。「ここで止まる」印があるときは、止まれるように確認用のまま
@@ -2262,7 +2285,7 @@ function openStageDialog() {
   dlg.textContent = "";
   dlg.classList.remove("hidden");
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  const box = mk("div", "dlg small"), sizes = mk("div", "sizes"), w = mk("input"), h = mk("input"), title = mk("input"), full = mk("input"), gpu = mk("input"), fast = mk("input");
+  const box = mk("div", "dlg small"), sizes = mk("div", "sizes"), rates = mk("div", "sizes"), fps = mk("input"), w = mk("input"), h = mk("input"), title = mk("input"), full = mk("input"), gpu = mk("input"), fast = mk("input");
   const marks: (() => void)[] = [];
   const save = (next: StageSetting) => { stageSet = next; renderStageButton(); marks.forEach((f) => f()); changed(); };
   for (const [a, b] of STAGE_SIZES) {
@@ -2271,6 +2294,15 @@ function openStageDialog() {
     marks.push(() => { btn.className = stageSet.w === a && stageSet.h === b ? "on" : ""; });
     sizes.append(btn);
   }
+  for (const n of FPS_LIST) {
+    const btn = mk("button", "", n ? `${n} fps` : "上限なし");
+    btn.addEventListener("click", () => save({ ...stageSet, fps: readFps(n) }));
+    marks.push(() => { btn.className = (stageSet.fps ?? 60) === n ? "on" : ""; });
+    rates.append(btn);
+  }
+  fps.type = "number"; fps.min = "0"; fps.max = "1000";
+  marks.push(() => { fps.value = String(stageSet.fps ?? 60); });
+  fps.addEventListener("change", () => save({ ...stageSet, fps: fps.value === "" ? stageSet.fps : readFps(fps.value) }));
   marks.forEach((f) => f());
   const row = (label: string, ...items: HTMLElement[]) => { const r = mk("div", "row"); r.append(mk("span", "", label), ...items); return r; };
   for (const [inp, k] of [[w, "w"], [h, "h"]] as const) {
@@ -2293,7 +2325,8 @@ function openStageDialog() {
   const btns = mk("div", "btns"), close = mk("button", "primary", "閉じる");
   close.addEventListener("click", () => dlg.classList.add("hidden"));
   btns.append(close);
-  box.append(mk("h3", "", "ゲームの画面"), sizes, row("幅", w), row("高さ", h), row("ウィンドウの名前", title), row("全画面で始める", full), row("いつも速く動かす (-O2)", fast), row("GPU for を GPU で計算する", gpu),
+  box.append(mk("h3", "", "ゲームの画面"), sizes, row("幅", w), row("高さ", h), row("ウィンドウの名前", title), row("全画面で始める", full), row("1 秒のフレーム数 (fps)", fps), rates,
+    mk("p", "note", "fps は、1 秒に画面をかき直す回数です。1 フレームごとに動くゲームは、上げると動きも速くなります。0 は上限なしです。"), row("いつも速く動かす (-O2)", fast), row("GPU for を GPU で計算する", gpu),
     mk("p", "note", "次の「▶ 実行」から変わります。途中で変えたいときは、入出力の「画面の大きさ」などのブロックを使います。全画面は Alt + F4 で閉じられます。「いつも速く動かす」は、計算の多い作品用です。速さが「確認用」でも最適化して動かします (始まるまで少し待ちます。変数の今の値は見られません)。「GPU で計算する」は、エディタ設定がオフでも、この作品だけ GPU を使います (OpenGL 4.3 がない PC では、CPU で計算します)。"), btns);
   dlg.append(box);
 }
@@ -2396,10 +2429,10 @@ function buildMergedWorkspace(): Workspace {
 function renderCodesTabs() {
   const bar = $("codesTabs");
   bar.textContent = "";
-  const tabs = ["main.cpp", ...sprites.map((sp) => `${sp.name}.ir`)];
+  const tabs = [...codeFiles.map((f) => f.name), ...sprites.map((sp) => `${sp.name}.ir`)];
   if (!tabs.includes(activeCodeTab)) { // 見ていた「スプライト.ir」がなくなった (名前を変えた・消した)
     activeCodeTab = "main.cpp";
-    putCodes(mainCppText || codesGenerated);
+    putCodes(openFile()!.now);
     setCodesState();
   }
   for (const tname of tabs) {
@@ -2409,21 +2442,31 @@ function renderCodesTabs() {
     btn.addEventListener("click", () => selectCodeTab(tname));
     bar.append(btn);
   }
+  markCodeTabs();
+}
+// 手で直したファイルの名前に、「●」を付ける
+function markCodeTabs() {
+  if (codeFiles.length > 1) [...$("codesTabs").children].forEach((e, i) => { const f = codeFiles[i]; if (f) { const t = `${f.name}${f.now !== f.text ? " ●" : ""}`; if (e.textContent !== t) e.textContent = t; } });
 }
 function selectCodeTab(tname: string) {
-  const ta = codesEl() as unknown as HTMLTextAreaElement;
-  if (activeCodeTab === "main.cpp") mainCppText = ta.value;
+  keepCodes();
   activeCodeTab = tname;
-  codeTools.setErrors(tname === "main.cpp" ? codeErrors : new Map());
+  codeTools.setErrors(errorsHere());
   renderCodesTabs();
-  if (tname === "main.cpp") {
-    putCodes(mainCppText || codesGenerated);
+  const file = openFile();
+  if (file) {
+    putCodes(file.now);
     setCodesState();
   } else {
     putCodes(spriteFiles.get(tname) ?? "// まだコンパイルされていません", true);
     updateCodeLines();
-    $("codesState").textContent = `${tname} (プレビュー専用・編集は main.cpp か blocks で行ってください)`;
+    $("codesState").textContent = `${tname} (プレビュー専用・編集は C++ のタブか blocks で行ってください)`;
   }
+}
+// ブロックから作った C++ を、スプライトごとのファイルに分ける。行の番号から、どのスプライトのブロックかを調べる
+function splitCodes(cpp: string): OpenFile[] {
+  const nameOf = (row: number) => { const id = lastConv?.lineMap[row - 1], at = id === undefined ? undefined : mergedIdToOrig.get(id); return sprites.find((s) => s.id === at?.spriteId)?.name; };
+  try { return splitCpp(cpp, nameOf).map((f) => ({ ...f, now: f.text })); } catch { return blankFiles(cpp); } // 分けられなくても、1 つのファイルで見られる
 }
 
 renderSprites();
@@ -2490,19 +2533,21 @@ async function compileNow(): Promise<boolean> {
     log("コンパイルを取り消しました (codes の編集内容はそのままです)");
     return false;
   }
-  const seen = activeCodeTab === "main.cpp";
-  activeCodeTab = "main.cpp";
   codesGenerated = r.cpp;
-  putCodes(r.cpp, false, seen);
-  mainCppText = r.cpp;
+  codeFiles = splitCodes(r.cpp);
+  codePlaces = placesOf(codeFiles);
+  const seen = !!openFile(); // 見ていたファイルがまだあれば、そのまま見せる
+  if (!seen) activeCodeTab = "main.cpp";
+  putCodes(openFile()!.text, false, seen);
   madeWith = made;
   watchCpp = r.watch; fastCpp = r.fast;
   compiledSnap = snap;
-  codeTools.setErrors(codeErrors = new Map());
+  codeErrors = new Map();
+  codeTools.setErrors(errorsHere());
   renderCodesTabs();
   setCodesState();
   renderWorkspace();
-  log(`コンパイルしました。codes タブに C++ を出力しました (${r.cpp.split("\n").length} 行)`);
+  log(`コンパイルしました。codes タブに C++ を出力しました (${codeFiles.length > 1 ? `${codeFiles.length} 個のファイル、` : ""}${codeFiles.reduce((n, f) => n + f.text.split("\n").length, 0)} 行)`);
   return true;
 }
 $("btnDoCompile").addEventListener("click", () => void doCompile());
@@ -2584,7 +2629,7 @@ async function doExport(as: ExportAs) {
     if (!(await prepareCpp("書き出し"))) return;
     const cpp = currentCpp();
     log("--- 書き出し中 (場所を選んでから、少し時間がかかります) ---");
-    const r = await window.api.exportGame({ cpp, fast: codesEdited() ? undefined : fastCpp, name: stageSet.title || projectName, as, gpuGl: useGpu(), projectDir, assets: await runAssets(cpp) });
+    const r = await window.api.exportGame({ cpp, files: srcFiles(), fast: codesEdited() ? undefined : fastCpp, name: stageSet.title || projectName, as, gpuGl: useGpu(), projectDir, assets: await runAssets(cpp) });
     if (r.cancelled) { log("書き出しをやめました"); return; }
     if (!r.ok) { log(`書き出せませんでした:\n${r.log}`); if (r.missing) void openToolsDialog(); return; }
     log(`--- 書き出しました: ${r.dir} ---\n${EXPORT_NOTE[as][0]}${LINUX ? "\nこの PC と同じか、それより新しい Linux で動きます。" : ""}`);
@@ -2607,7 +2652,8 @@ async function doRun(step = false) {
   }
   if (my !== runToken) return; // コンパイル中に「停止」された
   log("--- ビルド中 ---");
-  codeTools.setErrors(codeErrors = new Map());
+  codeErrors = new Map();
+  codeTools.setErrors(errorsHere());
   const cpp = currentCpp();
   const assets = await runAssets(cpp);
   if (my !== runToken) return; // 音を直している間に「停止」された
@@ -2618,7 +2664,7 @@ async function doRun(step = false) {
   runMap = { lines: lastConv?.lineMap ?? [], orig: new Map(mergedIdToOrig), frames: /rt_next_frame|rt_stage_enable\(/.test(cpp), stops: new Set([...(watch ?? "").matchAll(/RT_(?:AT|HOT|SYNC|COLD)\((?:rt_c\d+, )?(\d+)[,)]/g)].map((m) => Number(m[1]))) };
   if (marked.length && !watch) log(`「ここで止まる」印では止まりません (${codesEdited() ? "codes で編集したコードを動かしているため" : opt === "O0" ? "このプログラムには、止まるための仕掛けを入れられませんでした" : "「確認用 (-O0)」のときだけ使えます"})`);
   else for (const m of marked) if (!markLines([m]).length) log(`「${blockTitle(DEFS[m.b.def])}」に付けた印では止まれません (実行の順番がないブロックです)`);
-  const r = await window.api.runBuild({ cpp, watch, fast: opt !== "O0" && !codesEdited() ? fastCpp : undefined, step, marks: watch ? markLines(marked).join() : "", opt, projectDir, turbo: editorSettings.turbo, gpuGl: useGpu(), assets });
+  const r = await window.api.runBuild({ cpp, files: srcFiles(), head: codesGenerated, watch, fast: opt !== "O0" && !codesEdited() ? fastCpp : undefined, step, marks: watch ? markLines(marked).join() : "", opt, projectDir, turbo: editorSettings.turbo, gpuGl: useGpu(), assets });
   if (my !== runToken) return; // ビルド中に「停止」された (遅れて終わったビルドは、実行しない)
   if (r.cancelled) { setRunning(false); return; }
   if (r.missing) { // プログラムの間違いではないので、エラーの代わりに入れ方を出す
@@ -2628,12 +2674,13 @@ async function doRun(step = false) {
     return;
   }
   if (!r.ok) {
-    log(`C++のコンパイルに失敗しました:\n${r.log}`);
-    codeErrors = errorLines(r.log);
-    if (activeCodeTab === "main.cpp") codeTools.setErrors(codeErrors);
+    const text = inFiles(r.log);
+    log(`C++のコンパイルに失敗しました:\n${text}`);
+    codeErrors = new Map(codeFiles.map((f) => [f.name, errorLines(text, codeFiles.length > 1 ? f.name : "prog.cpp")] as const).filter(([, m]) => m.size));
+    codeTools.setErrors(errorsHere());
     if (codeErrors.size) log("(エラーの行を押すと、codes のその行へ移動します)");
     const source = cppErrorBlock(r.log);
-    if (!source && codeErrors.size) { const [line, msg] = [...codeErrors][0]; gotoCode(line); setStatus(`${line} 行目のエラー: ${msg}`, true); } // 手で直したコードなど
+    if (!source && codeErrors.size) { const [file, errs] = [...codeErrors][0], [line, msg] = [...errs][0]; gotoCode(file, line); setStatus(`${codeFiles.length > 1 ? `${file} の ` : ""}${line} 行目のエラー: ${msg}`, true); } // 手で直したコードなど
     if (source) {
       const o = mergedIdToOrig.get(source.id);
       errors.set(errKey(o?.blockId ?? source.id, o?.spriteId), `C++ のエラー: ${source.msg}`);
@@ -2675,7 +2722,7 @@ window.api?.onRunEvent((ev) => {
   // 「GPU for: … (L5)」は、エラーではなく知らせ。行の代わりに、ブロックの名前で出す
   const gpuAt = (row: string) => { const b = lastConv && !codesEdited() ? lastConv.lineMap[Number(row) - 1] : undefined; return b ? ` ― ${describeBlock(b)}` : ""; };
   const text = String(ev.data).replace(/^(GPU for: .*) \(L(\d+)\)$/gm, (_m, s: string, row: string) => s + gpuAt(row));
-  logRaw(conOpen && ev.type === "stderr" ? `\n${text}` : text);
+  logRaw(conOpen && ev.type === "stderr" ? `\n${inFiles(text)}` : ev.type === "stderr" ? inFiles(text) : text);
   if (ev.type === "stderr" && /実行時エラー: .*ファイル.*を開けません/.test(text)) log(projectDir ? `  → 「C:/…」などを付けない名前は、このフォルダから探します: ${projectDir}` : "  → 先にプロジェクトを保存して、読むファイルを同じフォルダに置いてください");
   // 実行時エラーの「(L12)」や「(C++ 34行目)」を、元のブロックに結びつけて、赤い枠で見せる (コードを編集していないときだけ)
   if (ev.type === "stderr" && lastConv && !codesEdited()) {
@@ -2985,7 +3032,7 @@ async function autosave(retry = true) {
     return m;
   };
   // codes で手で直した C++ は、作品のファイルには入らないので、続きから始められるように、ここに入れておく
-  const codes = codesEdited() ? { cpp: currentCpp(), made: codesGenerated, with: madeWith } : undefined;
+  const codes = codesEdited() ? { cpp: currentCpp(), made: codesGenerated, with: madeWith, ...(codeFiles.length > 1 ? { files: codeFiles } : {}) } : undefined;
   const text = JSON.stringify({ name: projectName, path: projectPath, dir: projectDir, project: projectText(mark), codes });
   if (window.api?.autosave) { sentMedia = now; await window.api.autosave(text, { add, keep: [...now.values()] }).catch(async () => { sentMedia = new Map(); if (retry) await autosave(false); }); } // 失敗したら、1 回だけ、全部を送り直す
   else try { localStorage.setItem("blocklab.autosave", text); } catch { /* 入りきらなければ、自動保存はしない */ }
@@ -3182,10 +3229,13 @@ function openProjectText(text: string): string[] {
   // 前の作品の C++ を残さない (残っていると「実行」で前の作品が動く)
   activeCodeTab = "main.cpp";
   putCodes("");
-  codesGenerated = mainCppText = "";
+  codesGenerated = "";
+  codeFiles = blankFiles();
+  codePlaces = new Map();
   watchCpp = fastCpp = undefined;
   spriteFiles = new Map();
-  codeTools.setErrors(codeErrors = new Map());
+  codeErrors = new Map();
+  codeTools.setErrors(new Map());
   setCodesState();
   renderSprites();
   renderCostumes();
@@ -3531,12 +3581,15 @@ void (async () => {
   try { text = window.api?.loadAutosave ? await window.api.loadAutosave() : localStorage.getItem("blocklab.autosave"); } catch { /* なければ新しく始める */ }
   if (!text || hasWork(ws)) return;
   try {
-    const o = JSON.parse(text) as { name: string; path?: string; dir?: string; project: string; codes?: { cpp: string; made: string; with: typeof madeWith } };
+    const o = JSON.parse(text) as { name: string; path?: string; dir?: string; project: string; codes?: { cpp: string; made: string; with: typeof madeWith; files?: OpenFile[] } };
     openProjectText(o.project);
     if (o.codes?.cpp) {
       codesGenerated = o.codes.made;
       madeWith = o.codes.with;
-      putCodes(mainCppText = o.codes.cpp);
+      codeFiles = o.codes.files ?? blankFiles(o.codes.made, o.codes.cpp);
+      codePlaces = placesOf(codeFiles);
+      putCodes(openFile()!.now);
+      renderCodesTabs();
       setCodesState();
     }
     setPath(o.path, o.path ? undefined : o.dir);
@@ -3614,7 +3667,7 @@ function openSettingsDialog() {
     r.append(lbl, inp);
     box.append(r);
   };
-  addChk("1 秒 60 回の上限をなくす (速さを測りたいとき。CLATCH_TURBO)", () => editorSettings.turbo, (v) => { editorSettings.turbo = v; });
+  addChk("fps の上限をなくす (速さを測りたいとき。CLATCH_TURBO)", () => editorSettings.turbo, (v) => { editorSettings.turbo = v; });
   addChk("GPU for を本当に GPU で計算する (OpenGL 4.3 が必要。RT_GPU_GL)", () => editorSettings.gpuGl, (v) => { editorSettings.gpuGl = v; });
 
   const note = document.createElement("p");
@@ -3634,8 +3687,17 @@ function openSettingsDialog() {
 }
 $("miSettings").addEventListener("click", openSettingsDialog);
 
-// ---- main.cpp 書き出し ----
-$("btnExportCpp").addEventListener("click", () => {
+// ---- C++ の書き出し。1 つなら .cpp、分かれているなら、部品 (runtime) も入れたフォルダ ----
+$("btnExportCpp").addEventListener("click", async () => {
+  if (codeFiles.length > 1 && window.api?.exportCode) {
+    keepCodes();
+    const files = codeFiles.map((f) => ({ name: f.name, text: f.now }));
+    try {
+      const r = await window.api.exportCode({ name: stageSet.title || projectName, files, assets: await runAssets(currentCpp()) });
+      if (r.ok) setStatus(`${files.length} 個のファイルを書き出しました: ${r.dir}`);
+    } catch (e) { setStatus(`書き出せませんでした: ${(e as Error).message}`); }
+    return;
+  }
   const code = currentCpp();
   if (!code.trim()) { setStatus("先にコンパイルして C++ を生成してください"); return; }
   const blob = new Blob([code], { type: "text/plain;charset=utf-8" });

@@ -29,6 +29,17 @@ async function targetDir(parent, name) {
   }
 }
 
+// 分かれた C++ のファイルを、部品 (runtime) と一緒に、新しいフォルダに書き出す。前からあるフォルダには書かない
+async function exportCode(runtimeDir, parent, name, files, assets) {
+  let dir = path.join(parent, name);
+  for (let i = 2; await exists(dir); i++) dir = path.join(parent, `${name} (${i})`);
+  await fs.mkdir(path.join(dir, "runtime"), { recursive: true });
+  for (const f of files) await fs.writeFile(path.join(dir, path.basename(f.name)), f.text, "utf8");
+  for (const a of assetsOf(assets)) await fs.writeFile(path.join(dir, a.name), a.data);
+  for (const f of await fs.readdir(runtimeDir)) if (/\.(h|hpp)$/.test(f)) await fs.copyFile(path.join(runtimeDir, f), path.join(dir, "runtime", f));
+  return dir;
+}
+
 // SDL3 を exe の中に入れるときに要る、Windows の部品 (sdl3.pc の Libs.private と同じ)
 const SDL_STATIC = "SDL3 kernel32 user32 gdi32 winmm imm32 ole32 oleaut32 version uuid advapi32 setupapi shell32 dinput8".split(" ").map((l) => `-l${l}`);
 
@@ -106,7 +117,10 @@ async function exportGame({ execFile, tmpDir, runtimeDir, findSdl }, req, dir, n
       await Promise.all(packed.map((p, i) => fs.writeFile(path.join(work, `img${i}`), p.data)));
     }
     // C++ の部品は exe の中に入れる (-static)。SDL3 は、1 個だけの exe のときは中に入れ、フォルダのときは DLL を使う
-    args.push("-I", runtimeDir, "-o", exe, cpp, path.join(runtimeDir, "rt_export.cpp"), ...extra);
+    const files0 = (req.files || []).map((f) => ({ at: path.join(work, "files", path.basename(f.name)), text: f.text })); // codes で直した、いくつかのファイルに分かれた C++
+    if (files0.length) await fs.mkdir(path.join(work, "files"));
+    for (const [i, f] of files0.entries()) await fs.writeFile(f.at, f.at.endsWith(".cpp") ? `#define RT_FILE_NO ${i + 1}\n#line 1\n${f.text}` : f.text, "utf8");
+    args.push("-I", runtimeDir, "-o", exe, ...(files0.length ? files0.map((f) => f.at).filter((p) => p.endsWith(".cpp")) : [cpp]), path.join(runtimeDir, "rt_export.cpp"), ...extra);
     if (win) args.push("-static", "-Wl,--stack,8388608", ...(!sdl ? [] : single ? SDL_STATIC : ["-l:libSDL3.dll.a"])); // stack は runner.cjs と同じ
     else args.push("-static-libstdc++", "-static-libgcc", "-pthread", ...(sdl ? ["-Wl,-rpath,$ORIGIN", ...kit.libs.filter((l, i, all) => l !== "-Xlinker" && all[i - 1] !== "-Xlinker")] : [])); // 自分と同じフォルダの SDL3 を使う
     let b = await run(args, work);
@@ -205,4 +219,4 @@ async function exportZip(deps, req, zipPath, name) {
     await fs.rm(work, { recursive: true, force: true }).catch(() => {});
   }
 }
-module.exports = { safeName, targetDir, dataFiles, exportGame, exportZip, makeZip };
+module.exports = { exportCode, safeName, targetDir, dataFiles, exportGame, exportZip, makeZip };

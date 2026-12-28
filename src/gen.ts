@@ -2074,6 +2074,7 @@ export function generate(prog: Program, chk: CheckResult, opt: { watch?: boolean
     out.push(`  rt_stage_enable(${st?.w ?? 640}, ${st?.h ?? 480}); // ステージを使うので実行ウィンドウを開く`);
     if (st?.title) out.push(`  rt_window_title(${JSON.stringify(st.title)}, "");`);
     if (st?.full) out.push('  rt_fullscreen(true, "");');
+    if (st?.fps !== undefined) out.push(`  rt_set_fps(${st.fps}, ""); // 1 秒のフレーム数${st.fps ? "" : " (0 = 上限なし)"}`);
   }
   if (chk.usesStage && prog.costumes.length) {
     out.push("  rt_costumes_load({");

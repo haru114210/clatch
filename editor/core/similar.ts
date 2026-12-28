@@ -2,6 +2,7 @@
 // 引数や本体 (bodies) を可能な限り保持しつつ block.def を切り替える。
 import type { Arg, Blk, BlockDef } from "./model.ts";
 import { DEFAULT_ARGS, DEFS } from "./defs.ts";
+import { stdArrayText } from "./typesyntax.ts";
 
 export interface SimilarTarget {
   def: string;
@@ -12,7 +13,7 @@ export interface SimilarTarget {
 // 同じ仲間のブロック。形 (文・値・条件) が同じものどうしだけを入れ替えられる
 const GROUP_IDS: Record<string, string> = {
   decl: "decl decl_uninit decl_const decl_auto decl_static",
-  declArray: "decl_array decl",
+  declArray: "decl_array decl_std_array decl",
   catchKind: "catch catch_all",
   jump2: "throw rethrow",
   assign: "set add_to sub_to mul_to div_to mod_to and_to or_to xor_to shl_to shr_to inc dec",
@@ -145,6 +146,15 @@ export function convertToSimilar(blk: Blk, targetDef: string): string | null {
       args.type ??= litOrDefault(targetDef, "type", "int");
     }
     args.name ??= litOrDefault(targetDef, "name", "x");
+  }
+
+  // --- std::array ⇔ 型の欄に array<型, 大きさ> と書いた変数 ---
+  else if (from === "decl_std_array" && targetDef === "decl") {
+    const t = args.type, n = args.size;
+    if (t && "lit" in t && n && "lit" in n) { args.type = { lit: stdArrayText(t.lit, n.lit) }; delete args.size; }
+  } else if (from === "decl" && targetDef === "decl_std_array") {
+    const m = args.type && "lit" in args.type ? /^\s*(?:std::)?array\s*<(.*),([^,<>]*)>\s*$/.exec(args.type.lit) : null;
+    if (m) { args.type = { lit: m[1].trim() }; args.size = { lit: m[2].trim() }; }
   }
 
   // --- 代入・増減 ---

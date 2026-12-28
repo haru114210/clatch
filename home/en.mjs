@@ -7,7 +7,7 @@ export default [
 ["<span>ブロックで組んで、</span><span>C++ で動かす。</span>", "<span>Snap blocks.</span><span>Run real C++.</span>"],
 ["CLatch (クラッチ) は、Scratch のようなブロックで本物の C++ を組むエディタです。ブロックに慣れた人が、文字のコードへ進むための道になります。", "CLatch is an editor where you build real C++ out of Scratch-style blocks. It's a path from blocks to written code."],
 ["ダウンロード (zip)", "Download (zip)"], ["始め方を見る", "How to start"],
-["無料・約 4MB・Windows と Linux 用", "Free, about 4 MB, for Windows and Linux. The editor itself is in Japanese only for now."],
+["無料・約 5MB・Windows と Linux 用", "Free, about 5 MB, for Windows and Linux. The editor itself is in Japanese only for now."],
 ["組んだブロック", "Your blocks"], ["できる C++", "The C++ you get"],
 ["1 から 10 までの偶数を足して表示する、4 つのブロック", "Four blocks that add up the even numbers from 1 to 10 and print the total"],
 ["ブロックか行にさわると、対応する相手が光ります。", "Touch a block or a line to light up its match."], ["もう一度組む", "Snap it again"],

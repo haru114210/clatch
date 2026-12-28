@@ -42,7 +42,7 @@ function slim(text) {
 }
 const quickHead = (head, light) => `#define RT_PARTS_READY\n${light ? "#define RT_LIGHT\n" : ""}#define RT_PART inline __attribute__((gnu_inline))\n${head}`;
 // -O1 に足す最適化。見る仕掛けの入ったくり返しで効く (-O2 にするよりビルドが短い)
-const MORE = ["-falign-loops=32", "-ftree-vrp", "-fthread-jumps", "-fexpensive-optimizations", "-fgcse"];
+const MORE = ["-falign-loops=32", "-ftree-vrp", "-fthread-jumps", "-fexpensive-optimizations", "-fgcse", "-Wno-stringop-overflow"];
 const partFlags = (flags) => flags.map((f) => (f === "-O0" ? "-O2" : f)), userFlags = (flags) => flags.flatMap((f) => (f === "-O0" ? ["-O1", ...MORE] : [f]));
 
 function createPch({ execFile, dir, runtimeDir, env = process.env, platform = process.platform }) {

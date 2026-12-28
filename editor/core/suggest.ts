@@ -1,5 +1,6 @@
 // ブロックのインライン入力欄向けの予測変換 (オートコンプリート) 候補生成。
 import { OPERATOR_DEFS, type Blk, type Part } from "./model.ts";
+import { stdArrayText } from "./typesyntax.ts";
 import { DEFS, GENERIC_BLOCKS, HIDDEN_DEFS } from "./defs.ts";
 import type { Workspace } from "./edit.ts";
 import { CONCEPT_NAMES, conceptArity } from "../../src/concepts.ts";
@@ -135,6 +136,7 @@ export function collectSymbols(workspaces: Workspace[]): WorkspaceSymbols {
     const put = (x: Blk) => {
       if (x.def.startsWith("class_")) (x.bodies?.body0 ?? []).forEach(put);
       else if (x.def === "decl_array") members.push({ value: litOf(x, "name"), kind: "var", hint: `${litOf(x, "type")}[${litOf(x, "size")}]` });
+      else if (x.def === "decl_std_array") members.push({ value: litOf(x, "name"), kind: "var", hint: stdArrayText(litOf(x, "type"), litOf(x, "size")) });
       else if (/^decl/.test(x.def)) members.push({ value: litOf(x, "name"), kind: "var", hint: litOf(x, "type") });
       else if (/method|virtual|_const_def$/.test(x.def)) { const ps = litOf(x, "params"); members.push({ value: `${litOf(x, "name")}()`, kind: "method", hint: `(${ps}) ${litOf(x, "ret")}`, caret: ps ? 1 : 0 }); }
     };
@@ -155,6 +157,9 @@ export function collectSymbols(workspaces: Workspace[]): WorkspaceSymbols {
           break;
         case "decl_array":
           pushVar(litOf(b, "name"), `${litOf(b, "type")}[${litOf(b, "size")}]`);
+          break;
+        case "decl_std_array":
+          pushVar(litOf(b, "name"), stdArrayText(litOf(b, "type"), litOf(b, "size")));
           break;
         case "decl_bind":
           litOf(b, "names").split(",").forEach((n) => pushVar(n, "auto"));

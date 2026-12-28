@@ -245,7 +245,7 @@ export interface Program {
   handlers: Handler[];
   costumes: CostumeDef[]; // 並び順 = コスチュームの番号 (0始まり)
   sounds: SoundDef[];
-  stage?: { w: number; h: number; title?: string; full: boolean }; // 最初の画面 (なければ 640×480)
+  stage?: { w: number; h: number; title?: string; full: boolean; fps?: number }; // 最初の画面 (なければ 640×480、1 秒 60 フレーム)
   cppIncludes?: string[];
   cppTop?: string[];
   usings?: { nm: string; type: Type; bid?: string }[];

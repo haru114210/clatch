@@ -147,7 +147,14 @@ ipcMain.handle("run:stop", () => runner.stop());
 ipcMain.handle("run:build", (e, req) =>
   runner.build(req, (type, data) => { if (!e.sender.isDestroyed()) e.sender.send("run:event", { type, data }); }));
 // ゲームを、ほかの PC でも遊べるフォルダ・zip・1 個だけの exe に書き出す
-const { safeName, targetDir, exportGame, exportZip } = require("./exporter.cjs");
+const { safeName, targetDir, exportGame, exportZip, exportCode } = require("./exporter.cjs");
+ipcMain.handle("export:code", async (e, req) => {
+  const name = `${safeName(req.name)}-cpp`, r = await ask(e, "showOpenDialog", { title: `「${name}」のフォルダを作る場所`, buttonLabel: "ここに書き出す", properties: ["openDirectory", "createDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  const dir = await exportCode(path.join(__dirname, "runtime"), r.filePaths[0], name, req.files, req.assets);
+  void shell.openPath(dir);
+  return { ok: true, dir };
+});
 ipcMain.handle("export:game", async (e, req) => {
   if (process.platform !== "win32" && (process.platform !== "linux" || req.as === "exe")) return { ok: false, log: process.platform === "linux" ? "「exe 1個」は Windows でだけ使えます。フォルダか zip にしてください" : "書き出しは、Windows と Linux でだけ使えます" };
   const name = safeName(req.name);

@@ -14,7 +14,7 @@ function createRunner(deps) {
   // findSdl: どの SDL3 を使うか (toolcheck.cjs の createSdlFinder)。なければ -lSDL3
   const platform = deps.platform || process.platform;
   let gen = 0; // 「停止」や新しい実行のたびに増える。古い世代の結果・出力は捨てる
-  let buildProc = null;
+  let buildProc = null, parts = new Set(); // parts: 分かれた C++ を、同時にコンパイルしている g++
   let child = null;
   let made = null; // 今ある実行ファイルの、作り方 { key, stamp, log, watch }。何も変えずにもう一度「実行」したら、ビルドしないで動かす
   let light = true; // 軽い最適化が終わらなかったら、エディタを閉じるまで使わない
@@ -31,6 +31,8 @@ function createRunner(deps) {
     gen++;
     kill(buildProc);
     buildProc = null;
+    parts.forEach(kill);
+    parts = new Set();
     kill(child);
     child = null;
   };
@@ -79,11 +81,31 @@ function createRunner(deps) {
   async function keyOf(req, args) {
     try {
       const files = (await fs.readdir(runtimeDir)).sort();
-      return JSON.stringify([args, req.cpp, req.watch || "", req.fast || "", files, await Promise.all(files.map((f) => stampOf(path.join(runtimeDir, f))))]);
+      return JSON.stringify([args, req.cpp, req.files || "", req.watch || "", req.fast || "", files, await Promise.all(files.map((f) => stampOf(path.join(runtimeDir, f))))]);
     } catch (e) { return null; }
   }
   // 「実行」を押す前に、部品を裏で作っておく (pch.cjs)。もうあれば、何もしない
   const warm = async (req) => { if (pch) await pch.use(req.cpp, (await flagsOf(req, !!req.watch)).args); };
+
+  // codes で直した、いくつかのファイルに分かれた C++。本物と同じように、.cpp を 1 つずつコンパイルして (同時に 3 つまで)、つなぐ
+  async function buildFiles(files, ready, flags, links, exe, alive) {
+    const dir = path.join(tmpDir, "files");
+    await fs.rm(dir, { recursive: true, force: true });
+    await fs.mkdir(dir, { recursive: true });
+    for (const f of files) await fs.writeFile(path.join(dir, path.basename(f.name)), f.text, "utf8");
+    const run = (args) => new Promise((resolve) => {
+      if (!alive()) return resolve({ err: new Error("stop"), log: "" });
+      const p = execFile("g++", args, { encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => { parts.delete(p); resolve({ err, log: `${stdout || ""}${stderr || ""}` }); });
+      parts.add(p);
+    });
+    const todo = files.map((f, i) => ({ src: path.join(dir, path.basename(f.name)), obj: path.join(dir, `${i}.o`), no: i + 1 })).filter((f) => f.src.endsWith(".cpp")), done = new Map(), wait = [...todo];
+    await Promise.all([0, 1, 2].map(async () => { for (let f; (f = wait.shift()); ) done.set(f, await run([...(ready ? [...ready.args, ...(ready.swap && light ? ready.swap(flags) : flags)] : flags), `-DRT_FILE_NO=${f.no}`, "-pipe", "-I", runtimeDir, "-c", "-o", f.obj, f.src])); }));
+    const short = (t) => t.replaceAll(`${dir}${path.sep}`, "").replaceAll(`${dir}/`, ""); // エラーには、ファイルの名前だけを出す
+    const all = todo.map((f) => done.get(f)), bad = all.find((r) => r.err), log = short(all.map((r) => r.log).join(""));
+    if (bad) return { err: bad.err, log };
+    const l = await run(["-s", "-o", exe, ...todo.map((f) => f.obj), ...(ready && ready.objs ? ready.objs : []), ...links]);
+    return { err: l.err, log: log + short(l.log) };
+  }
 
   async function build(req, send) {
     stop();
@@ -100,7 +122,7 @@ function createRunner(deps) {
       made = null;
       await fs.writeFile(cppPath, watch ? req.watch : fast ? req.fast : req.cpp, "utf8");
     }
-    const ready = pch && !same ? await pch.use(req.cpp, [...args]) : null;
+    const ready = pch && !same ? await pch.use(req.files ? req.head || "" : req.cpp, [...args]) : null, flags = [...args];
     // -s: 関数の名前の表を入れない。exe が小さくなって、つなぐのも、Windows の新しい exe の検査も早く終わる
     args.push("-pipe", "-s", "-I", runtimeDir, "-o", exe, cppPath);
     if (sdl) args.push(...kit.libs);
@@ -117,14 +139,15 @@ function createRunner(deps) {
       }
     }
     if (my !== gen) return { ok: false, cancelled: true, log: "" };
-    const compile = (all) => same ? { err: null, log: made.log } : new Promise((resolve) => {
+    const alone = req.files && args.slice(args.indexOf(cppPath) + 1); // つなぐときの指定
+    const compile = (all) => same ? { err: null, log: made.log } : alone ? buildFiles(req.files, all === args ? null : ready, flags, alone, exe, () => my === gen) : new Promise((resolve) => {
       buildProc = execFile("g++", all, { encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) =>
         resolve({ err, log: `${stdout || ""}${stderr || ""}` }));
     });
     const at = args.indexOf(cppPath) + 1;
     const withParts = (swap) => [...ready.args, ...(swap && ready.swap ? ready.swap(args.slice(0, at)) : args.slice(0, at)), ...(ready.objs || []), ...args.slice(at)];
     let late = false;
-    const limit = ready && light && args.includes("-O0") ? setTimeout(() => { late = true; kill(buildProc); }, deps.limit || LIMIT) : null;
+    const limit = ready && light && args.includes("-O0") ? setTimeout(() => { late = true; kill(buildProc); parts.forEach(kill); }, deps.limit || LIMIT) : null;
     let built = await compile(ready ? withParts(light) : args);
     clearTimeout(limit);
     if (late && built.err && my === gen) {
@@ -132,7 +155,7 @@ function createRunner(deps) {
       built = await compile(withParts(false));
     }
     // 先に作った部品のせいで失敗したら、使わずにやり直す。chrono: 先に作った部品には、時計の一部しか入っていない (rt.hpp)
-    if (ready && built.err && my === gen && /\bPCH\b|\.gch\b|precompiled|parts\.o|undefined reference|multiple definition|chrono/i.test(built.log)) {
+    if (ready && built.err && my === gen && (alone ? /\bPCH\b|\.gch\b|precompiled|parts\.o|chrono/i : /\bPCH\b|\.gch\b|precompiled|parts\.o|undefined reference|multiple definition|chrono/i).test(built.log)) {
       if (!/chrono/.test(built.log)) await ready.drop();
       if (my === gen) built = await compile(args);
     }

@@ -11,12 +11,15 @@ const runtimeDir = join(dirname(fileURLToPath(import.meta.url)), "..", "runtime"
 
 import { toCpp as toCpp0 } from "./pipeline.ts";
 import type { Compiled } from "./pipeline.ts";
+import { splitCpp } from "./split.ts";
 export type { Compiled } from "./pipeline.ts";
 
 // CLATCH_WATCH=1 でテストを動かすと、「止めて、今の値を見る」ための仕掛けを入れた C++ で、同じ答えになるかを確かめる
 const WATCH = process.env.CLATCH_WATCH === "1";
 // CLATCH_FAST=1 なら、「速い」「とても速い」で裏で使う C++ (runtime/rt_fast.hpp) で、同じ答えになるかを確かめる
 const QUICKER = process.env.CLATCH_FAST === "1";
+// CLATCH_SPLIT=1 なら、文をばらばらに 3 つのスプライトへ入れて、.hpp と .cpp に分けてビルドしても、同じ答えになるかを確かめる
+const SPLIT = process.env.CLATCH_SPLIT;
 export function toCpp(src: string): Compiled {
   const r = toCpp0(src, { watch: WATCH, fast: QUICKER });
   if (r.ok && QUICKER) return { ...r, cpp: r.fast ?? r.cpp };
@@ -61,13 +64,16 @@ export function compile(cpp: string, o: BuildOptions): { ok: boolean; exe: strin
   const exe = join(o.outDir, o.name + (process.platform === "win32" ? ".exe" : ""));
   const cppPath = join(o.outDir, o.name + ".cpp");
   writeFileSync(cppPath, cpp, "utf8");
+  const files = SPLIT ? splitCpp(cpp, (row) => ["Player", "敵", "ステージ"][(row * 2654435761 * Number(SPLIT) >>> 7) % 3]) : [], dir = join(o.outDir, `${o.name}_split`);
+  if (files.length > 1) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); for (const f of files) writeFileSync(join(dir, f.name), f.text, "utf8"); }
+  const sources = files.length > 1 ? files.filter((f) => f.name.endsWith(".cpp")).map((f) => join(dir, f.name)) : [cppPath];
   const flags = ["-std=c++20", `-${o.opt ?? "O0"}`, ...(o.opt === "O2" ? ["-fpeel-loops", "-ftree-partial-pre"] : []), ...(WATCH ? ["-DRT_WATCH"] : []), ...(o.sdl ? ["-DRT_SDL3"] : []), ...(process.platform !== "win32" ? ["-pthread"] : [])];
   if (WATCH) flags.push(...(flags[1] === "-O0" ? ["-foptimize-sibling-calls"] : []), ...(process.arch === "x64" ? FAST : []), ...(/\berrno\b/.test(cpp) ? [] : ["-fno-math-errno"])); // runner.cjs と同じ
   if (QUICKER && process.arch === "x64") flags.push(...FAST);
   const quickNew = WATCH && !OWN_NEW.test(cpp);
   if (quickNew) flags.push(`-DRT_FAST_NEW=${flags[1] === "-O0" ? 2 : 1}`);
-  const quick = WATCH && cpp.includes('#include "rt.hpp"') ? quickParts(cpp, flags) : null;
-  const args = [...(quick ? [QUICK, "-include", join(quick, "pre.hpp"), "-I", join(quick, "rt")] : []), ...(quick ? userFlags(flags) : flags), "-I", runtimeDir, "-o", exe, cppPath, ...(quick ? [join(quick, "parts.o")] : [])];
+  const quick = (WATCH || SPLIT) && cpp.includes('#include "rt.hpp"') ? quickParts(cpp, flags) : null;
+  const args = [...(quick ? [QUICK, "-include", join(quick, "pre.hpp"), "-I", join(quick, "rt")] : []), ...(quick ? userFlags(flags) : flags), "-I", runtimeDir, "-o", exe, ...sources, ...(quick ? [join(quick, "parts.o")] : [])];
   if (o.sdl) args.push(...(quickNew && process.platform === "win32" ? ["-static", "-l:libSDL3.dll.a"] : ["-lSDL3"])); // SDL3 は DLL を使う
   else if (process.platform === "win32") args.push("-static"); // DLLなしで単体で動くように
   if (process.platform === "win32") args.push("-Wl,--stack,8388608"); // runner.cjs と同じ

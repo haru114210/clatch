@@ -4,7 +4,7 @@ import type { Arg, Blk, BlockDef, Note, Part, Script } from "./model.ts";
 import { FUNC_DEFS, NS_FUNCS, OPERATOR_DEFS, TEMPLATE_CLASSES, TEMPLATE_FUNCS, TEMPLATE_METHODS, foldsBelow, isFolded, noBelow, tparamText } from "./model.ts";
 import { readNote, setNoteOf } from "./notes.ts";
 import type { Hit } from "./scene.ts";
-import { IDENT, parseParams, splitDims } from "./typesyntax.ts";
+import { IDENT, parseParams, splitDims, stdArrayText } from "./typesyntax.ts";
 
 export interface Workspace {
   scripts: Script[];
@@ -398,11 +398,12 @@ const NO_NAMES: Record<string, string[]> = { cpp_comment: ["text"], raw_cpp: ["c
 // 名前を変えられるブロックなら、[名前の欄, 結びついたID] を返す
 export function renameTarget(b: Blk): { arg: string; id: string; name: string } | null {
   const loop = ["for", "cpu_for", "gpu_for", "for_each", "cpu_for_each", "gpu_for_each", "for_each_kv"].includes(b.def);
-  if (!loop && !["decl", "decl_uninit", "decl_const", "decl_auto", "decl_static", "decl_array", "global_const", "class_new", "unique_new", "shared_new", "lambda_def", ...FUNC_DEFS, ...TEMPLATE_FUNCS].includes(b.def)) return null;
+  if (!loop && !["decl", "decl_uninit", "decl_const", "decl_auto", "decl_static", "decl_array", "decl_std_array", "global_const", "class_new", "unique_new", "shared_new", "lambda_def", ...FUNC_DEFS, ...TEMPLATE_FUNCS].includes(b.def)) return null;
   const name = splitDims(litText(b, "name")).name.replace(/^[&*]\s*/, "");
   return IDENT.test(name) ? { arg: "name", id: loop ? `${b.id}_i` : b.id, name } : null;
 }
 
+const typeOfDecl = (b: Blk): string => (b.def === "decl_std_array" ? stdArrayText(litText(b, "type"), litText(b, "size")) : litText(b, "type"));
 // ---- 変数の一覧 (変数パネル用) ----
 export function collectDecls(ws: Workspace): { id: string; name: string; type: string; owner: string }[] {
   const out: { id: string; name: string; type: string; owner: string }[] = [];
@@ -411,11 +412,11 @@ export function collectDecls(ws: Workspace): { id: string; name: string; type: s
     const a = b.args[k] as Arg | undefined;
     return a && "lit" in a ? a.lit : "";
   };
-  const DECLS = ["decl", "decl_uninit", "decl_const", "decl_static", "decl_array", "decl_auto", "class_new", "global_const"];
+  const DECLS = ["decl", "decl_uninit", "decl_const", "decl_static", "decl_array", "decl_std_array", "decl_auto", "class_new", "global_const"];
   const walk = (list: Blk[]) => {
     for (const b of list) {
       const put = (name: string, type: string) => { if (name || DECLS.includes(b.def)) out.push({ id: b.id, name: name.trim().replace(/^[&*]\s*/, ""), type, owner }); };
-      if (DECLS.includes(b.def)) put(lit(b, "name"), b.def === "class_new" ? lit(b, "cls") : b.def === "decl_auto" ? "auto" : b.def === "decl_array" ? `${lit(b, "type")}[${lit(b, "size")}]` : lit(b, "type"));
+      if (DECLS.includes(b.def)) put(lit(b, "name"), b.def === "class_new" ? lit(b, "cls") : b.def === "decl_auto" ? "auto" : b.def === "decl_array" ? `${lit(b, "type")}[${lit(b, "size")}]` : typeOfDecl(b));
       else if (b.def === "decl_bind") lit(b, "names").split(",").forEach((n) => put(n, "auto"));
       else if (b.def === "unique_new" || b.def === "shared_new") put(lit(b, "name"), `${b.def.slice(0, 6)}_ptr<${lit(b, "type")}>`);
       else if (b.def === "lambda_def") put(lit(b, "name"), "ラムダ");
@@ -437,7 +438,7 @@ export function collectDecls(ws: Workspace): { id: string; name: string; type: s
   return out;
 }
 
-const FIELDS = ["decl", "decl_uninit", "decl_static", "decl_const", "decl_array"];
+const FIELDS = ["decl", "decl_uninit", "decl_static", "decl_const", "decl_array", "decl_std_array"];
 export interface StructEntry {
   id: string;
   name: string;
@@ -468,7 +469,7 @@ export function collectStructs(ws: Workspace): StructEntry[] {
       // + は public、- は private (区画の外は private)
       const members: { id: string; name: string; type: string }[] = [];
       const add = (x: Blk, mark: string) => {
-        if (FIELDS.includes(x.def)) members.push({ id: x.id, name: mark + lit(x, "name"), type: lit(x, "type") });
+        if (FIELDS.includes(x.def)) members.push({ id: x.id, name: mark + lit(x, "name"), type: typeOfDecl(x) });
         else if (/method_|_const_def|pure_virtual/.test(x.def)) members.push({ id: x.id, name: `${mark}${lit(x, "name")}(${lit(x, "params")})`, type: lit(x, "ret") });
         else if (/conv_def$/.test(x.def)) members.push({ id: x.id, name: `${mark}operator ${lit(x, "type")}()`, type: lit(x, "type") });
         else if (x.def.startsWith("ctor_")) members.push({ id: x.id, name: `${mark}${lit(x, "name").startsWith("~") ? "~" : ""}${name}(${lit(x, "params")})`, type: "" });
@@ -485,7 +486,7 @@ export function collectStructs(ws: Workspace): StructEntry[] {
     const body = b.bodies?.body0 ?? [];
     let members: { id: string; name: string; type: string }[];
     if (body.length) {
-      members = body.flatMap((x) => (FIELDS.includes(x.def) ? [{ id: x.id, name: lit(x, "name"), type: lit(x, "type") }]
+      members = body.flatMap((x) => (FIELDS.includes(x.def) ? [{ id: x.id, name: lit(x, "name"), type: typeOfDecl(x) }]
         : /method_|_const_def/.test(x.def) ? [{ id: x.id, name: `${lit(x, "name")}(${lit(x, "params")})`, type: lit(x, "ret") }] : []));
     } else {
       members = parseParams(lit(b, "fields"), structs).params
