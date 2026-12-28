@@ -8,10 +8,15 @@
 <meta property="og:title" content="CLatch - Build C++ with blocks">
 <meta property="og:description" content="Build real C++ with Scratch-style blocks. 2D or 3D, snap it together and run it.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="CLatch">
+<meta property="og:url" content="https://haru114210.github.io/clatch/en/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5d61da">
 <meta property="og:image" content="https://haru114210.github.io/clatch/img/ball.jpg">
 <link rel="canonical" href="https://haru114210.github.io/clatch/en/">
 <link rel="alternate" hreflang="ja" href="https://haru114210.github.io/clatch/">
 <link rel="alternate" hreflang="en" href="https://haru114210.github.io/clatch/en/">
+<link rel="alternate" hreflang="x-default" href="https://haru114210.github.io/clatch/en/">
 <link rel="icon" href="../img/icon.png">
 <style>
 :root { color-scheme: dark; --bg: #13151f; --panel: #1f2131; --deep: #0d0f13; --line: #343853; --fg: #e8e9f2; --fg2: #bcc0d6; --fg3: #979cb8; --pri: #5d61da; --pri2: #7a7ef0; --lit: #c0c3ff; --pop: #ffb454; --cut: 14px; --mono: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, monospace; }
@@ -81,7 +86,7 @@ section { padding: 88px 0 0; }
 
 .games { display: grid; grid-template-columns: repeat(6, 1fr); gap: 26px 20px; margin-top: 30px; }
 .games figure { margin: 0; grid-column: span 2; }
-.games figure.big { grid-column: span 4; grid-row: span 2; }
+.games figure.big { grid-column: span 3; }
 .games img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .games .big img { aspect-ratio: 8 / 5; }
 .games figcaption { margin-top: 10px; font-size: .95rem; line-height: 1.6; color: var(--fg2); }
@@ -192,6 +197,8 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
         <div><h3>Read the code right away</h3><p>The codes tab shows ordinary, readable C++. Double-click a line to jump to the block it came from.</p></div>
         <div><h3>See your variables as it runs</h3><p>Pause where you set a mark, or go one step at a time. Mistakes are shown on the block you need to fix (messages are in Japanese).</p></div>
         <div><h3>C++ beyond the basics</h3><p>Classes, templates, pointers, lambdas, <code>vector</code> and <code>map</code> all have blocks. For anything else, there's a block where you type C++ directly.</p></div>
+        <div><h3>Split into files, the C++ way</h3><p>Each sprite becomes its own <code>.hpp</code> and <code>.cpp</code>, with the <code>#include</code> lines added for you. Export them together and build them as ordinary C++.</p></div>
+        <div><h3>Share what you make</h3><p>Export your game as a folder or a zip. Players don't need CLatch or g++. On Windows you can also make a single exe.</p></div>
         <div><h3>3D with shadows, and GPU computing</h3><p>Place boxes and balls, and depth and shadows are handled for you. There's also a block that computes every pixel on the GPU.</p></div>
       </div>
     </section>
@@ -202,6 +209,7 @@ footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--lin
       <div class="games">
         <figure class="big"><img class="cut" src="../img/island.jpg" width="960" height="540" alt="A beach with a torii gate and stone lanterns, under floating rock islands" loading="lazy"><figcaption><b>Endless Island 3D</b>Walk and dig through a world of sea, clouds, floating islands and caves. Light is path traced on the GPU.</figcaption></figure>
         <figure class="big"><img class="cut" src="../img/ball.jpg" width="960" height="600" alt="A crane swinging a wrecking ball at walking buildings" loading="lazy"><figcaption><b>Wrecking Ball 3D</b>Smash the buildings walking toward you with a crane's wrecking ball. Sound effects included.</figcaption></figure>
+        <figure><img class="cut" src="../img/shooter.jpg" width="640" height="480" alt="A game where a spaceship shoots down enemies" loading="lazy"><figcaption><b>Star Shooter</b>Shoot down enemies. Also shows how files are split.</figcaption></figure>
         <figure><img class="cut" src="../img/coin.jpg" width="640" height="480" alt="A side-scroller where a robot collects coins on top of bricks" loading="lazy"><figcaption><b>Coin Jump</b>A run-and-jump platformer.</figcaption></figure>
         <figure><img class="cut" src="../img/star.jpg" width="640" height="480" alt="A game where a rocket dodges meteors and catches stars" loading="lazy"><figcaption><b>Star Catch</b>Catch stars, dodge meteors.</figcaption></figure>
         <figure><img class="cut" src="../img/donut.jpg" width="640" height="480" alt="A pink and blue 3D donut" loading="lazy"><figcaption><b>3D Donut</b>A solid shape computed from scratch.</figcaption></figure>

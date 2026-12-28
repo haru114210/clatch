@@ -1,6 +1,6 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="editor/logo/clatch.png"><img src="editor/logo/clatch-light.png" alt="CLatch" width="420"></picture>
 
-[日本語](README.md) | English
+[日本語](README.md) | English | [Website](https://haru114210.github.io/clatch/en/)
 
 # CLatch: a block editor for learning C++
 
