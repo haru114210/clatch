@@ -1,0 +1,33 @@
+# Mac で動くかを、GitHub の Mac で調べる (mac の枝に送ったときだけ動く)
+name: mac
+on:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+concurrency:
+  group: mac
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [editor, blocks, more, programs, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: brew install gcc sdl3
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+      - run: npm ci
+      - run: bash .github/mac.sh ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-${{ matrix.part }}
+          path: mac-log
